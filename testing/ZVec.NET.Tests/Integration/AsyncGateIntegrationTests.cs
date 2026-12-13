@@ -32,6 +32,10 @@ public class AsyncGateIntegrationTests : IClassFixture<ZVecRealNativeFixture>, I
                 Dimension = 4,
                 IndexParam = new ZVecFlatIndexParam()
             }
+        ],
+        Fields =
+        [
+            new ZVecFieldSchema { Name = "category", DataType = ZVecDataType.String }
         ]
     };
 
@@ -86,7 +90,8 @@ public class AsyncGateIntegrationTests : IClassFixture<ZVecRealNativeFixture>, I
 
         var vector = new float[] { 0.1f, 0.2f, 0.3f, 0.4f };
         _collection!.Insert(ZVecDoc.Create("seed",
-            denseVectors: new Dictionary<string, ReadOnlyMemory<float>> { ["embedding"] = vector }));
+            denseVectors: new Dictionary<string, ReadOnlyMemory<float>> { ["embedding"] = vector },
+            fields: new Dictionary<string, object> { ["category"] = "a" }));
 
         factory.EnterNativeCall(TestContext.Current.CancellationToken);
         try
@@ -124,7 +129,8 @@ public class AsyncGateIntegrationTests : IClassFixture<ZVecRealNativeFixture>, I
 
         var vector = new float[] { 0.1f, 0.2f, 0.3f, 0.4f };
         _collection!.Insert(ZVecDoc.Create("seed",
-            denseVectors: new Dictionary<string, ReadOnlyMemory<float>> { ["embedding"] = vector }));
+            denseVectors: new Dictionary<string, ReadOnlyMemory<float>> { ["embedding"] = vector },
+            fields: new Dictionary<string, object> { ["category"] = "a" }));
 
         factory.EnterNativeCall(TestContext.Current.CancellationToken);
         try
@@ -139,6 +145,80 @@ public class AsyncGateIntegrationTests : IClassFixture<ZVecRealNativeFixture>, I
             cts.Cancel();
 
             var act = async () => await fetchTask.WaitAsync(TestContext.Current.CancellationToken);
+            await act.Should().ThrowAsync<OperationCanceledException>();
+            sw.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2),
+                "cancel while waiting on WaitAsync should complete promptly");
+        }
+        finally
+        {
+            factory.ExitNativeCall();
+        }
+    }
+
+    [Fact]
+    public async Task QueryGroupByAsync_CancelWhileWaiting_OnSaturatedNativeGate()
+    {
+        Setup(options: new ZVecOptions { MaxConcurrentNativeCalls = 1 });
+        _collection.Should().NotBeNull();
+        var factory = (ZVecFactory)_factory!;
+
+        var vector = new float[] { 0.1f, 0.2f, 0.3f, 0.4f };
+        _collection!.Insert(ZVecDoc.Create("seed",
+            denseVectors: new Dictionary<string, ReadOnlyMemory<float>> { ["embedding"] = vector },
+            fields: new Dictionary<string, object> { ["category"] = "a" }));
+
+        factory.EnterNativeCall(TestContext.Current.CancellationToken);
+        try
+        {
+            using var cts = new CancellationTokenSource();
+            var groupTask = _collection.QueryGroupByAsync(
+                new ZVecGroupByQuery
+                {
+                    GroupByField = "category",
+                    GroupSize = 1,
+                    Topk = 1,
+                    IncludeVector = false,
+                    Query = new ZVecQuery { FieldName = "embedding", Vector = vector }
+                },
+                cts.Token).AsTask();
+
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+            groupTask.IsCompleted.Should().BeFalse("QueryGroupByAsync should be waiting on the saturated native gate");
+
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            cts.Cancel();
+
+            var act = async () => await groupTask.WaitAsync(TestContext.Current.CancellationToken);
+            await act.Should().ThrowAsync<OperationCanceledException>();
+            sw.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2),
+                "cancel while waiting on WaitAsync should complete promptly");
+        }
+        finally
+        {
+            factory.ExitNativeCall();
+        }
+    }
+
+    [Fact]
+    public async Task FlushAsync_CancelWhileWaiting_OnSaturatedNativeGate()
+    {
+        Setup(options: new ZVecOptions { MaxConcurrentNativeCalls = 1 });
+        _collection.Should().NotBeNull();
+        var factory = (ZVecFactory)_factory!;
+
+        factory.EnterNativeCall(TestContext.Current.CancellationToken);
+        try
+        {
+            using var cts = new CancellationTokenSource();
+            var flushTask = _collection!.FlushAsync(cts.Token).AsTask();
+
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+            flushTask.IsCompleted.Should().BeFalse("FlushAsync should be waiting on the saturated native gate");
+
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            cts.Cancel();
+
+            var act = async () => await flushTask.WaitAsync(TestContext.Current.CancellationToken);
             await act.Should().ThrowAsync<OperationCanceledException>();
             sw.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2),
                 "cancel while waiting on WaitAsync should complete promptly");

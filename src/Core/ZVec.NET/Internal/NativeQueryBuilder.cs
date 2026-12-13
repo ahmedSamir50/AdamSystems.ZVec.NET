@@ -54,6 +54,8 @@ internal sealed unsafe class NativeQueryBuilder : IDisposable
                 (ZVecErrorCode)NativeMethods.zvec_vector_query_set_include_vector(_handle, includeVector), 
                 nameof(NativeMethods.zvec_vector_query_set_include_vector));
 
+            ApplyOutputFields(query.OutputFields, NativeMethods.zvec_vector_query_set_output_fields);
+
             if (query.Fts != null)
             {
                 _ftsHandle = NativeMethods.zvec_fts_create();
@@ -105,6 +107,22 @@ internal sealed unsafe class NativeQueryBuilder : IDisposable
             _handle,
             queryParams,
             NativeQueryParamsApplicator.QueryTarget.VectorQuery);
+    }
+
+    private void ApplyOutputFields(
+        IReadOnlyList<string>? outputFields,
+        Func<IntPtr, IntPtr, nuint, int> setter)
+    {
+        if (outputFields is null)
+            return; // Native default = all fields; do not call the setter.
+
+        if (outputFields.Count == 0)
+            throw new ArgumentException(ZVecDefaults.Errors.OutputFieldsEmptyOnQuery, nameof(outputFields));
+
+        using var fields = new NativeUtf8StringArray(outputFields);
+        ZVecError.ThrowIfFailed(
+            (ZVecErrorCode)setter(_handle, fields.Pointer, fields.Count),
+            "zvec_vector_query_set_output_fields");
     }
 
     public void Dispose()

@@ -131,18 +131,10 @@ This does not change Apache Arrow sources and does not affect Android / iOS / Li
 This tweak lives inside the submodule, so a clean upgrade removes it.
 
 1. Update the submodule (see below).
-2. Prefer applying the CI patch (keeps the submodule pointer clean for commits):
-
-```powershell
-# From repo root — mirrors GHA: Windows Arrow/FastPFOR/pcg; version via -DOVERRIDE_GIT_DESCRIBE=v0.7.0 in CMakeLists.txt
-powershell -NoProfile -File build/ci/apply-native-patches.ps1 -Platform Windows
-# Or a single patch:
-git -C src/Native/ZVec.Native/external/zvec apply build/ci/patches/zvec-arrow-msvc-ninja.patch
-```
-
+2. Local source builds use [`CMakeLists.txt`](CMakeLists.txt) with `-DOVERRIDE_GIT_DESCRIBE=v0.9.0`; upstream zvec applies its own thirdparty patches via its CMake. The repo’s CI-only source-build patch pipeline was removed for `0.9.0`, so there are no repo patch scripts to run.
 3. Try a Windows Release build (`_configure_ninja.bat` then `_build_and_deploy.bat`).
-4. If Arrow builds fine → nothing to do (and drop the patch from CI when proven).
-5. If `FTK1011` returns and the CI patch was not applied → re-apply the same MSVC/Ninja change in `external/zvec/thirdparty/arrow/CMakeLists.txt` (local / uncommitted only).
+4. If Arrow builds fine → nothing to do.
+5. If `FTK1011` returns → re-apply the same MSVC/Ninja change in `external/zvec/thirdparty/arrow/CMakeLists.txt` (local / uncommitted only).
 
 Keep the change local / uncommitted in the submodule unless you later fork/patch differently. Do **not** commit Arrow/FTK dirt into the submodule pointer.
 
@@ -184,5 +176,5 @@ Then re-apply the Arrow MSVC/Ninja tweak if still required, and run `_configure_
 
 ## What not to edit day-to-day
 
-- Do not hand-edit vendored sources under `external/zvec\` except via documented CI patches applied locally (prefer `build/ci/patches/` + `apply-native-patches.ps1`). Never commit that dirt into the submodule pointer.
+- Do not hand-edit vendored sources under `external/zvec\` for day-to-day work: upstream zvec applies its own thirdparty patches via its CMake, and any local MSVC/Ninja workaround must stay local / uncommitted. Never commit that dirt into the submodule pointer.
 - Prefer changing our wrapper [`CMakeLists.txt`](CMakeLists.txt) or bumping the submodule commit.

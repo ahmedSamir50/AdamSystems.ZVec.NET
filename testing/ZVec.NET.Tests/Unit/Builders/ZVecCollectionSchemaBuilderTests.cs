@@ -106,12 +106,99 @@ public class ZVecCollectionSchemaBuilderTests
         schema.MaxDocCountPerSegment.Should().Be(5000);
     }
 
-    [Fact]
-    public void SchemaBuilder_WithMaxDocCountPerSegment_NonPositive_Throws()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(999)]
+    public void SchemaBuilder_WithMaxDocCountPerSegment_BelowNativeMinimum_Throws(int value)
     {
         var builder = new ZVecCollectionSchemaBuilder("test");
-        var act = () => builder.WithMaxDocCountPerSegment(0);
-        act.Should().Throw<ArgumentException>().WithParameterName("value");
+        var act = () => builder.WithMaxDocCountPerSegment(value);
+        act.Should().Throw<ArgumentException>()
+            .WithParameterName("value")
+            .WithMessage($"*{ZVecDefaults.Errors.MaxDocCountPerSegmentOutOfRange}*");
+    }
+
+    [Theory]
+    [InlineData(1000)]
+    [InlineData(int.MaxValue)]
+    public void SchemaBuilder_WithMaxDocCountPerSegment_AcceptedBoundaries(int value)
+    {
+        var schema = new ZVecCollectionSchemaBuilder("test")
+            .WithMaxDocCountPerSegment(value)
+            .Build();
+
+        schema.MaxDocCountPerSegment.Should().Be(value);
+    }
+
+    [Fact]
+    public void SchemaBuilder_AddVector_Pq4DimensionNotDivisible_Throws()
+    {
+        var builder = new ZVecCollectionSchemaBuilder("test");
+        var act = () => builder.AddVector(
+            "vec",
+            ZVecDataType.VectorFp32,
+            10,
+            new ZVecIvfIndexParam
+            {
+                QuantizeType = ZVecQuantizeType.Pq,
+                PqParams = new ZVecPqQuantizerParams { NumBits = 4, NumChunk = 3 }
+            });
+
+        act.Should().Throw<ArgumentException>()
+            .WithMessage("*PQ4 requires*10*3*");
+    }
+
+    [Fact]
+    public void SchemaBuilder_AddVector_Pq8DimensionNotDivisible_IsAccepted()
+    {
+        var builder = new ZVecCollectionSchemaBuilder("test");
+        var act = () => builder.AddVector(
+            "vec",
+            ZVecDataType.VectorFp32,
+            10,
+            new ZVecIvfIndexParam
+            {
+                QuantizeType = ZVecQuantizeType.Pq,
+                PqParams = new ZVecPqQuantizerParams { NumBits = 8, NumChunk = 3 }
+            });
+
+        act.Should().NotThrow();
+    }
+
+    [Fact]
+    public void SchemaBuilder_AddVectorObject_Pq4DimensionNotDivisible_Throws()
+    {
+        var builder = new ZVecCollectionSchemaBuilder("test");
+        var vector = new ZVecVectorSchema
+        {
+            Name = "vec",
+            DataType = ZVecDataType.VectorFp32,
+            Dimension = 10,
+            IndexParam = new ZVecIvfIndexParam
+            {
+                QuantizeType = ZVecQuantizeType.Pq,
+                PqParams = new ZVecPqQuantizerParams { NumBits = 4, NumChunk = 3 }
+            }
+        };
+
+        var act = () => builder.AddVector(vector);
+        act.Should().Throw<ArgumentException>()
+            .WithMessage("*PQ4 requires*10*3*");
+    }
+
+    [Fact]
+    public void SchemaBuilder_AddVector_PqOnNonIvf_Throws()
+    {
+        var builder = new ZVecCollectionSchemaBuilder("test");
+        var act = () => builder.AddVector(
+            "vec",
+            ZVecDataType.VectorFp32,
+            8,
+            new ZVecHnswIndexParam { QuantizeType = ZVecQuantizeType.Pq });
+
+        act.Should().Throw<ArgumentException>()
+            .WithMessage($"*{ZVecDefaults.Errors.PqOnlyOnIvf}*");
     }
 
     [Fact]

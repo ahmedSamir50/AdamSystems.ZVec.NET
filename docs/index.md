@@ -4,7 +4,7 @@
 
 **Production .NET SDK for [Alibaba ZVec](https://github.com/alibaba/zvec)** — DI, typed ODM, async APIs, SafeHandles, full indexes/FTS, and mobile RIDs.
 
-> **Beta** — `1.0.0-beta.6+zvec.0.7.0`. Native AOT compatible. APIs may still evolve. PackageId **`ZVec.NET`** on nuget.org (distinct from the unrelated NuGet package [`Zvec`](https://www.nuget.org/packages/Zvec)).
+> **Release candidate 1** — `1.0.0-rc1` (native pin `zvec 0.9.0` in release notes). Native AOT compatible. PackageId **`ZVec.NET`** on nuget.org (distinct from the unrelated NuGet package [`Zvec`](https://www.nuget.org/packages/Zvec)).
 
 ## Why ZVec.NET?
 

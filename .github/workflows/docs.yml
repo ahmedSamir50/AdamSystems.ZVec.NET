@@ -51,22 +51,12 @@ jobs:
       - name: Resolve mike version
         id: ver
         shell: bash
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          INPUT_UPDATE_LATEST: ${{ github.event.inputs.update_latest }}
         run: |
           set -euo pipefail
-          INPUT="${{ github.event.inputs.version }}"
-          if [[ -n "${INPUT}" ]]; then
-            VERSION="${INPUT}"
-            UPDATE_LATEST="${{ github.event.inputs.update_latest }}"
-          elif [[ "${GITHUB_REF_TYPE}" == "tag" && "${GITHUB_REF_NAME}" == v* ]]; then
-            VERSION="${GITHUB_REF_NAME#v}"
-            UPDATE_LATEST="true"
-          else
-            VERSION="dev"
-            UPDATE_LATEST="false"
-          fi
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "update_latest=${UPDATE_LATEST}" >> "$GITHUB_OUTPUT"
-          echo "Deploying mike version=${VERSION} update_latest=${UPDATE_LATEST}"
+          bash build/ci/resolve-mike-version.sh | tee -a "$GITHUB_OUTPUT"
 
       - name: mike deploy
         run: |

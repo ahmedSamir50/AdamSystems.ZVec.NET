@@ -2,7 +2,7 @@
 # Build zvec_c_api for Android via NDK and deploy into runtimes/android-{arm64|x64}/native/
 #
 # Matches upstream zvec 04-android-build.yml:
-#   1) download host protoc (zvec 0.7.0 no longer vendors protobuf / protoc target)
+#   1) download host protoc (upstream zvec no longer vendors protobuf / protoc target)
 #   2) cross-compile with GLOBAL_CC_PROTOBUF_PROTOC for Arrow ExternalProject
 set -euo pipefail
 
@@ -61,7 +61,7 @@ cmake -S "$NATIVE" -B "$BUILD_DIR" \
   -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
-  -DOVERRIDE_GIT_DESCRIBE=v0.7.0 \
+  -DOVERRIDE_GIT_DESCRIBE=v0.9.0 \
   -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \
   -DANDROID_ABI="$ABI" \
   -DANDROID_PLATFORM="android-${API_LEVEL}" \

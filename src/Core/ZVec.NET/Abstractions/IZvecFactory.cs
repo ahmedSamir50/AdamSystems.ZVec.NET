@@ -80,7 +80,7 @@ public interface IZvecFactory : IAsyncDisposable, IDisposable
         CancellationToken ct = default);
 
     /// <summary>
-    /// Returns the native library version string (for example <c>v0.7.0</c>).
+    /// Returns the native library version string (for example <c>v0.9.0</c>).
     /// Requires the factory to be initialized and the native library to be loaded.
     /// </summary>
     string GetNativeVersion();
@@ -89,4 +89,21 @@ public interface IZvecFactory : IAsyncDisposable, IDisposable
     /// Returns required ABI metadata and, when the native library is loaded, the discovered version.
     /// </summary>
     ZVecNativeAbiInfo GetAbiInfo();
+
+    /// <summary>
+    /// Returns the DiskANN I/O backend selected by the native library for this process.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Calls <c>zvec_get_io_backend_type</c>, <c>zvec_get_io_backend_type_name</c>, and
+    /// <c>zvec_get_io_backend_description</c>. The two strings are thread-local native buffers, so
+    /// the SDK copies them into managed strings immediately. Requires the factory to be initialized.
+    /// </para>
+    /// <para>
+    /// <b>0.9.0 interface upgrade:</b> this member has a throwing default implementation so custom
+    /// <see cref="IZvecFactory"/> implementations written for 0.8.x keep compiling.
+    /// </para>
+    /// </remarks>
+    ZVecIoBackendInfo GetIoBackendInfo() => throw new NotSupportedException(
+        string.Format(ZVecDefaults.Errors.InterfaceMemberRequiresImplementation, nameof(GetIoBackendInfo)));
 }

@@ -4,8 +4,10 @@ namespace ZVec.NET;
 /// IVF + RaBitQ index parameters. Maps to <c>IndexType::IVF_RABITQ = 7</c> in <c>type.h</c>.
 /// </summary>
 /// <remarks>
-/// Supported on x86_64 via the official C API (<c>zvec_index_params_create(IVF_RABITQ)</c>).
-/// Not available on ARM/Arm64 (same platform gate as HNSW-RaBitQ).
+/// Supported on Windows x64, Linux/macOS x64 and ARM64, and Android/iOS ARM64 via the official
+/// C API (<c>zvec_index_params_create(IVF_RABITQ)</c>). Windows ARM64, Android/iOS x64, and
+/// 32-bit platforms ship stub libraries and are rejected with
+/// <see cref="PlatformNotSupportedException"/>.
 /// </remarks>
 public sealed class ZVecIvfRabitqIndexParam : ZVecIndexParam
 {

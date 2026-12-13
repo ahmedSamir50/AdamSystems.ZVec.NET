@@ -52,11 +52,14 @@ await products.CreateIndexAsync(p => p.Year, new ZVecInvertIndexParam());
 ## Dynamic escape hatch
 
 ```csharp
+using ZVec.NET.Query;
+
 using var col = factory.CreateAndOpen("/tmp/docs", new ZVecCollectionSchemaBuilder("docs")
     .AddField("title", ZVecDataType.String)
     .AddVector("vec", ZVecDataType.VectorFp32, 768, new ZVecHnswIndexParam())
     .Build());
 
+var queryVec = new float[768]; // your embedding
 col.Insert(ZVecDoc.Create("doc1",
     denseVectors: new Dictionary<string, ReadOnlyMemory<float>> { ["vec"] = queryVec },
     fields: new Dictionary<string, object> { ["title"] = "Hello" }));

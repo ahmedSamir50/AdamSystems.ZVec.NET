@@ -131,31 +131,32 @@ public class ZVecCollectionQueryTests : IDisposable
     }
 
     [Fact]
-#pragma warning disable CS0618
-    public void QueryGroupBy_ThrowsNotSupportedException()
-    {
-        if (_factory is null || !_factory.IsInitialized) return;
-        var col = CreateCollection();
-        var gq = new ZVecGroupByQuery
-        {
-            Query = new ZVecQuery { FieldName = "vec", Vector = new float[] { 1f, 0f } },
-            GroupByField = "category"
-        };
-        var act = () => col.QueryGroupBy(gq);
-        var ex = act.Should().Throw<NotSupportedException>().Which;
-        ex.Message.Should().Contain("pybind");
-        ex.Message.Should().Contain("zvec_collection_group_by");
-    }
-
-    [Fact]
     public void QueryGroupBy_WithNull_ThrowsArgumentNullException()
     {
-        if (_factory is null || !_factory.IsInitialized) return;
+        if (_factory is null || !_factory.IsInitialized)
+            Assert.Skip("Real ZVec native library is not available.");
         var col = CreateCollection();
         var act = () => col.QueryGroupBy(null!);
         act.Should().Throw<ArgumentNullException>();
     }
-#pragma warning restore CS0618
+
+    [Fact]
+    public void QueryGroupBy_EmptyOutputFields_ThrowsArgumentException()
+    {
+        if (_factory is null || !_factory.IsInitialized)
+            Assert.Skip("Real ZVec native library is not available.");
+        var col = CreateCollection();
+        var gq = new ZVecGroupByQuery
+        {
+            Query = new ZVecQuery { FieldName = "vec", Vector = new float[] { 1f, 0f } },
+            GroupByField = "category",
+            OutputFields = []
+        };
+
+        var act = () => col.QueryGroupBy(gq);
+        act.Should().Throw<ArgumentException>()
+            .WithMessage($"*{ZVecDefaults.Errors.OutputFieldsEmptyOnGroupBy}*");
+    }
 
     [Fact]
     public async Task QueryAsync_MultiQuery_CancelledToken_ThrowsOperationCanceledException()
