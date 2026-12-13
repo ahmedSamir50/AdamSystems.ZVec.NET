@@ -41,6 +41,17 @@ public class ZVecTypeModelTests
         act.Should().Throw<ZVecException>().WithMessage("*Dimension*");
     }
 
+    [Fact]
+    public void Get_CachesSameModelInstance()
+    {
+        var first = ZVecTypeModel.Get<SampleProduct>();
+        var second = ZVecTypeModel.Get<SampleProduct>();
+        var byType = ZVecTypeModel.Get(typeof(SampleProduct));
+
+        second.Should().BeSameAs(first);
+        byType.Should().BeSameAs(first);
+    }
+
     [ZVecCollection("catalog_products")]
     private sealed class SampleProduct
     {

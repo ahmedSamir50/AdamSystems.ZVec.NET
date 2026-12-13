@@ -45,7 +45,7 @@ flowchart LR
   dev[development]
   mainNode[main]
   rel["release/1.0"]
-  tagNode["tag v1.0.0-beta.4"]
+  tagNode["tag v1.0.0-rc1"]
 
   feat --> dev
   dev -->|"PR merge"| mainNode
@@ -102,7 +102,7 @@ flowchart TB
   devel[development]
   mainDaily[main]
   rel10["release/1.0"]
-  t1["v1.0.0-beta.4"]
+  t1["v1.0.0-rc1"]
   hf[hotfix_branch]
   mainShip[main]
   develShip[development]
@@ -170,7 +170,7 @@ There is **no** merge of “different development branches into different `relea
 | Workflow | Runs on | Publishes to nuget.org? |
 |----------|---------|-------------------------|
 | `build-managed.yml` | **PRs** (+ manual dispatch) | No — core + tests only (not `samples/`) |
-| `build-native.yml` / `build-native-mobile.yml` | **PRs** with path filters (+ manual) | No |
+| `build-native-android-x64.yml` | Manual + `workflow_call` from Pack | No — source-builds the x86_64 Android RID |
 | `pack.yml` | **Manual** `workflow_dispatch` only (also called by Publish if needed) | No — natives → managed with RID artifacts → pack → consumer smoke |
 | `publish-nuget.yml` | tags `v*` + manual | **Yes** — nuget.org then GitHub Packages; commit must be on `release/*` |
 | `docs.yml` | push to `main` / `release/*` (+ manual) | No |
@@ -196,6 +196,42 @@ Contributors **never** configure nuget.org, Trusted Publishing, API keys, or Git
 7. Prove provenance: tag SHA == Pack `headSha` == nuspec `repository` commit (see `build/ci/verify-release-provenance.sh`). Sync `release/*` → `main` → `development`.
 
 Emergency `workflow_dispatch` with `source_run_id` still requires the **same SHA** and **success** — it cannot publish a different commit’s nupkg.
+
+### `1.0.0-rc1` release checklist (maintainer-only; prepared, not executed)
+
+All local gates are green. The steps below need repository/NuGet/Portal access and are **not** run by
+contributors or agents; they stay blocked until @ahmedSamir50 explicitly authorizes them.
+
+1. **Remote Pack (G8-09)** — on the release commit, Pack must produce **12/12 RIDs** (`android-x64`
+   is HARD and never soft):
+   ```bash
+   gh workflow run pack.yml --ref release/1.0
+   gh run list --workflow pack.yml --limit 1
+   gh run watch <pack_run_id>
+   ```
+   Expected: 11 prebuilt uploads + `natives-android-x64` NDK r26d build + managed `net8.0` green +
+   `NUPKG_CHECK_OK ... rids=12/12` + win/glibc/musl consumers `rc 0`.
+2. **Tag + publish (G8-10)** — only after Pack is green on the **same** SHA:
+   ```bash
+   git tag -a v1.0.0-rc1 -m "ZVec.NET 1.0.0-rc1 (native zvec 0.9.0)" <sha>
+   git push origin v1.0.0-rc1
+   ```
+   `publish-nuget.yml` reuses the same-SHA green Pack (or packs inline) and pushes to nuget.org then
+   GitHub Packages. **Do not create/push `v1.0.0`** — it is reserved for upstream ZVec 1.0.0.
+   Docs: `gh workflow run docs.yml --ref main -f version=1.0.0-rc1 -f update_latest=true`
+   (deploys mike `1.0.0-rc1` + `latest`).
+3. **Deprecate the beta train (G8-11)** — nuget.org **Portal → Manage Package → Deprecation**,
+   message pointing to `1.0.0-rc1`: `1.0.0-beta.2`, `1.0.0-beta.3`, `1.0.0-beta.3.1`,
+   `1.0.0-beta.3.2`, `1.0.0-beta.4`, `1.0.0-beta.5`, `1.0.0-beta.6`.
+4. **Provenance + branch sync (G8-12)**:
+   ```bash
+   bash build/ci/verify-release-provenance.sh v1.0.0-rc1 <pack_run_id>
+   git checkout main && git merge release/1.0 && git push origin main
+   git checkout development && git merge main && git push origin development
+   ```
+   Then notify Alibaba ZVec via an upstream issue/discussion
+   (https://github.com/alibaba/zvec/issues) linking the `v1.0.0-rc1` release and native pin `0.9.0`.
+   Owner: @ahmedSamir50.
 
 **Consumers of GitHub Packages (optional):** nuget.org remains the recommended install source. To restore from GitHub Packages instead, use a PAT with `read:packages` and a `nuget.config` such as:
 

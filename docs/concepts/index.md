@@ -9,9 +9,9 @@ Short **when to use** primers plus pointers to [zvec.org](https://zvec.org). Fir
 | **HNSW** | General-purpose ANN | `ZVecHnswIndexParam` | All supported RIDs |
 | **Flat** | Exact search (small datasets) | `ZVecFlatIndexParam` | All supported RIDs |
 | **IVF** | Clustered ANN | `ZVecIvfIndexParam` | All supported RIDs |
-| **IVF-RaBitQ** | Quantized IVF | `ZVecIvfRabitqIndexParam` | x86_64 + AVX2 only (zvec 0.7.0+) |
-| **HNSW-RaBitQ** | Quantized HNSW | `ZVecHnswRabitqIndexParam` | x86_64 + AVX2 only; C API create still blocked — see [coverage](../reference/native-api-coverage.md) |
-| **DiskANN** | Disk-based ANN | `ZVecDiskAnnIndexParam` | Linux (any arch) + macOS ARM64; Windows blocked |
+| **IVF-RaBitQ** | Quantized IVF | `ZVecIvfRabitqIndexParam` | RaBitQ matrix: Windows x64, Linux/macOS x64+ARM64, Android/iOS ARM64 |
+| **HNSW-RaBitQ** | Quantized HNSW | `ZVecHnswRabitqIndexParam` | Same RaBitQ matrix; C API create still blocked - see [coverage](../reference/native-api-coverage.md) |
+| **DiskANN** | Disk-based ANN | `ZVecDiskAnnIndexParam` | 64-bit Windows/Linux/macOS/Android/iOS (x64 or ARM64) |
 | **Vamana** | Graph-based ANN | `ZVecVamanaIndexParam` | All supported RIDs |
 | **Invert** | Scalar field index | `ZVecInvertIndexParam` | All supported RIDs |
 | **FTS** | Full-text search | `ZVecFtsIndexParam` | All supported RIDs |
