@@ -8,7 +8,7 @@ Native pin: **zvec 0.9.0** (was 0.7.0). ABI floor: **0.9.0** (`ZVecNativeAbi.Min
 Package version: **`1.0.0-rc1`** (NuGet `1.0.0-rc1`, git tag `v1.0.0-rc1`).
 Stable **`1.0.0` / tag `v1.0.0` is reserved** for the future upstream ZVec `1.0.0` release. After that, SDK versions track upstream major.minor (`1.1.0`, `1.2.0`, …); SDK-only fixes use patch numbers (`1.1.1`, `1.1.2`, …). No `+zvec` build metadata.
 
-Prepared 2026-12-13; NuGet/GitHub Packages publication is the release-tag step (see README → Releasing).
+Prepared and published 2026-12-13 from tag `v1.0.0-rc1` (Pack run `49085245838`) to nuget.org and GitHub Packages; docs deployed as `1.0.0-rc1` + `latest`.
 
 ### At a glance: 0.7.0 (`1.0.0-beta.6`) → `1.0.0-rc1`
 
@@ -32,7 +32,7 @@ dotnet add package ZVec.NET --version 1.0.0-rc1
 # while the RC is prerelease, `--prerelease` also resolves 1.0.0-rc1
 ```
 
-**Deprecation (post-publish, nuget.org Portal):** all seven published `1.0.0-beta.*` versions are
+**Deprecation (pending, nuget.org Portal):** all seven published `1.0.0-beta.*` versions will be
 deprecated with a pointer to `1.0.0-rc1`:
 
 `1.0.0-beta.2`, `1.0.0-beta.3`, `1.0.0-beta.3.1`, `1.0.0-beta.3.2`, `1.0.0-beta.4`,

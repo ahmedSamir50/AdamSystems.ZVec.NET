@@ -43,7 +43,7 @@
 | **Safe native lifecycle** | Collection handles owned by `SafeZvecHandle` (close-only); `Dispose` closes, `Destroy` deletes then closes; `Shutdown` disposes all tracked open collections before `zvec_shutdown` |
 | **Cross-platform natives** | Single NuGet `ZVec.NET` with `runtimes/{rid}/native/` for **12 RIDs** — Windows x64/ARM64, Linux glibc+musl x64/ARM64, macOS x64/ARM64, Android ARM64/source-built x64, iOS device/simulator ARM64 |
 | **Native AOT ready** | `<IsAotCompatible>true</IsAotCompatible>` — publish AOT without IL warnings; consumer POCOs need no annotations |
-| **Full ZVec DB coverage** | HNSW, Flat, IVF, HNSW-RaBitQ, DiskANN, Vamana, Invert, FTS indexes; hybrid search; schema evolution; in-DB RRF/Weighted rerankers |
+| **Full ZVec DB coverage** | HNSW, Flat, IVF, IVF-RaBitQ, DiskANN, Vamana, Invert, FTS indexes; hybrid search; schema evolution; in-DB RRF/Weighted rerankers (HNSW-RaBitQ params are a `0.9.0` C API gap — see [Index Types](#index-types)) |
 | **Idiomatic C#** | .NET naming guidelines, `ValueTask`, `CancellationToken`, fluent builders |
 
 ### Compared to NuGet package `Zvec`
@@ -54,7 +54,7 @@ Both wrap Alibaba ZVec. Prefer **`ZVec.NET`** for ASP.NET / MAUI / app code; the
 |---|---|---|
 | Surface | Sync P/Invoke helpers | DI + typed ODM + sync/async |
 | Vectors | `float[]` | `ReadOnlyMemory<float>` pin path |
-| Indexes | HNSW / IVF / Flat / Invert | + RaBitQ, DiskANN, Vamana, FTS |
+| Indexes | HNSW / IVF / Flat / Invert | + IVF-RaBitQ, DiskANN, Vamana, FTS |
 | Platforms | Desktop + Android + iOS | **12 RIDs** (desktop + Android + iOS; `net8` / `net9` / `net10`) |
 | Lifecycle | Dispose each document | SafeHandle collections; factory shutdown |
 
@@ -105,7 +105,7 @@ This release ships **12 RIDs**: **11 prebuilt** upstream ZVec `v0.9.0` SDK archi
 | **HNSW-RaBitQ on Windows ARM64 / Android-iOS x64 / 32-bit** | Upstream builds RaBitQ for Windows x64, Linux/macOS x64+ARM64, and Android/iOS ARM64; stub libraries elsewhere. SDK throws `PlatformNotSupportedException` before native call — see [Index Types](#index-types) |
 | **DiskANN on 32-bit** | DiskANN requires a 64-bit Windows/Linux/macOS/Android/iOS process; libaio/io_uring are optional (pread fallback). Same SDK gate — see [Index Types](#index-types) |
 
-Package size grows with each RID. Pack enforces a **250 MiB** package cap; the local 11-RID package measured **147.63 MiB** (the remote 12-RID package with source-built `android-x64` is asserted by Pack CI).
+Package size grows with each RID. Pack enforces a **250 MiB** package cap; the published 12-RID `1.0.0-rc1` package is **161.21 MiB** (169,036,340 bytes in Pack, 169,049,430 bytes on nuget.org after repository signing) — comfortably under the cap.
 
 ---
 
@@ -128,7 +128,7 @@ dotnet add package ZVec.NET --version 1.0.0-rc1
 # while the RC is prerelease, `--prerelease` also resolves 1.0.0-rc1
 ```
 
-After publication, all seven `1.0.0-beta.*` versions are deprecated on nuget.org and point to `1.0.0-rc1`:
+After publication, all seven `1.0.0-beta.*` versions are being deprecated on nuget.org in favor of `1.0.0-rc1` (portal action in progress):
 
 `1.0.0-beta.2`, `1.0.0-beta.3`, `1.0.0-beta.3.1`, `1.0.0-beta.3.2`, `1.0.0-beta.4`, `1.0.0-beta.5`, `1.0.0-beta.6`
 
@@ -169,9 +169,11 @@ products.Insert(new Product
     Id = "p1",
     Title = "Hello ZVec",
     Category = "demo",
+    Year = 2026,
     Embedding = new float[768]
 });
 
+var queryVec = new float[768]; // your embedding for the query
 var hits = products.Query(p => p.Embedding, queryVec, topK: 10, filter: p => p.Category == "demo");
 foreach (var hit in hits)
     Console.WriteLine($"{hit.Record.Id} (score: {hit.Score:F4})");
@@ -193,6 +195,7 @@ public sealed class Product
     public string Id { get; set; } = "";
     public string Title { get; set; } = "";
     public string Category { get; set; } = "";
+    public int Year { get; set; }
 
     [ZVecVector(768, Metric = ZVecMetricType.Cosine, M = 32, EfConstruction = 256)]
     public ReadOnlyMemory<float> Embedding { get; set; }
@@ -214,9 +217,9 @@ public sealed class Product
 Expression filters on `IZvecCollection<T>` compile to native filter strings via `ZVecExpressionFilter` (same engine as `DeleteByFilter`). Property names use the mapped storage name (`[ZVecField]` overrides apply).
 
 ```csharp
-products.Query(p => p.Embedding, vec, topK: 10, filter: p => p.Category == "demo");
-products.Query(p => p.Embedding, vec, topK: 10, filter: p => p.Year > 2020);
-products.Query(p => p.Embedding, vec, topK: 10,
+products.Query(p => p.Embedding, queryVec, topK: 10, filter: p => p.Category == "demo");
+products.Query(p => p.Embedding, queryVec, topK: 10, filter: p => p.Year > 2020);
+products.Query(p => p.Embedding, queryVec, topK: 10,
     filter: p => p.Category == "ai" && p.Year >= 2020);
 products.DeleteByFilter(p => p.Category == "expired");
 ```
@@ -231,8 +234,10 @@ products.DeleteByFilter(p => p.Category == "expired");
 **Unsupported** (throws `ZVecException`): method calls (`StartsWith`, `Contains`, …), indexers, or anything that is not a comparison / boolean tree. Escape hatch:
 
 ```csharp
+using ZVec.NET.Query;
+
 products.Untyped.Query(
-    new ZVecQuery { FieldName = "Embedding", Vector = vec },
+    new ZVecQuery { FieldName = "Embedding", Vector = queryVec },
     topk: 10,
     filter: ZVecFilterBuilder.Create().Where("Category", ZVecCompareOp.Eq, "demo"));
 ```
@@ -245,6 +250,7 @@ products.Untyped.Query(
 
 ```csharp
 // Program.cs
+using ZVec.NET;
 using ZVec.NET.DependencyInjection;
 using ZVec.NET.Mapping;
 
@@ -365,6 +371,9 @@ Same DI surface as ASP.NET (`AddZVec` + `AddZVecCollection<T>`). For a full offl
 ### Advanced / dynamic (`ZVecDoc`)
 
 ```csharp
+using ZVec.NET.Query;
+
+var queryVec = new float[768]; // your embedding for the query
 using var col = factory.CreateAndOpen("/tmp/docs", new ZVecCollectionSchemaBuilder("docs")
     .AddField("title", ZVecDataType.String)
     .AddVector("vec", ZVecDataType.VectorFp32, 768, new ZVecHnswIndexParam())
@@ -539,7 +548,7 @@ var hits = col.Query(
     includeVector: false);
 ```
 
-**Filtered (typed)** — `products.Query(p => p.Embedding, vec, topK: 10, filter: p => p.Year > 2020)`
+**Filtered (typed)** — `products.Query(p => p.Embedding, queryVec, topK: 10, filter: p => p.Year > 2020)`
 
 **Filtered (dynamic)** — `col.Query(query, topk: 10, filter: ZVecFilterBuilder.Create().Where("year", ZVecCompareOp.Gt, 2020))`
 
@@ -548,6 +557,7 @@ var hits = col.Query(
 **Group-by** — `QueryGroupBy` / `QueryGroupByAsync` execute `zvec_collection_group_by_query` and return `ZVecGroupResult` (or `ZVecGroupResult<T>` on typed collections):
 
 ```csharp
+var queryVec = new float[768]; // your embedding
 var groups = col.QueryGroupBy(new ZVecGroupByQuery
 {
     GroupByField = "category",
@@ -555,7 +565,7 @@ var groups = col.QueryGroupBy(new ZVecGroupByQuery
     Topk = 10,
     OutputFields = ["title"], // null = all scalar fields; [] throws
     IncludeVector = false,
-    Query = new ZVecQuery { FieldName = "embedding", Vector = vec }
+    Query = new ZVecQuery { FieldName = "embedding", Vector = queryVec }
 });
 
 foreach (var group in groups)
@@ -595,6 +605,8 @@ col.Optimize();
 Immutable AST builder — one `Create()`, nest with lambdas, call `Build()` (or pass the builder to `Query` overloads):
 
 ```csharp
+using ZVec.NET.Query;
+
 var filter = ZVecFilterBuilder.Create()
     .Where("publish_year", ZVecCompareOp.Gt, 2020)
     .And(f => f
@@ -612,7 +624,7 @@ Every mutating/querying operation exposes both sync and async variants. Async me
 
 ```csharp
 var results = col.Query(query, topk: 10, includeVector: false);
-var results = await col.QueryAsync(query, topk: 10, includeVector: false, cancellationToken: ct);
+var results = await col.QueryAsync(query, topk: 10, includeVector: false, ct: ct);
 ```
 
 **ASP.NET Core guidance:** For heavy batch insert/optimize workloads, prefer the **sync** APIs on a dedicated worker (`BackgroundService`, channel consumer, or your own bounded queue) rather than unbounded `Task.Run` per request. Use `MaxConcurrentNativeCalls` only when you must **bound** how many threads may block in P/Invoke at once (`0` = unlimited). Do not wrap every SDK call in `Task.Run`.
