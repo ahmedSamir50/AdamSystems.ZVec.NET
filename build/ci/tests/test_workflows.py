@@ -268,6 +268,11 @@ class AndroidX64WorkflowTests(unittest.TestCase):
         self.assertIn("chmod +x build/ci/build-android.sh build/ci/deploy-native.sh", self.text)
         self.assertIn("ANDROID_NDK_HOME", self.text)
 
+    def test_pins_cmake_below_4_5_for_boost_source_group(self) -> None:
+        self.assertIn("cmake==4.4.5", self.text)
+        self.assertIn("GITHUB_PATH", self.text)
+        self.assertIn("$RUNNER_TEMP/cmake-pinned/bin", self.text)
+
     def test_validates_android_x64_elf_before_upload(self) -> None:
         self.assertIn("--rid android-x64", self.text)
         self.assertIn("--expect-format elf", self.text)
