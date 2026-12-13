@@ -70,26 +70,29 @@ Naming: long-lived **`release/1.0`** (not one branch per patch). Patch/prereleas
 
 ### Critical: branch name ≠ NuGet version
 
-There is **no** git branch `release/1.0.0-beta.4+zvec.0.6.0`. Contributors never “pull the version string as a branch.”
+There is **no** git branch `release/1.0.0-rc1`. Contributors never “pull the version string as a branch.”
 
 | Concept | Example | Where it lives |
 |---------|---------|----------------|
 | Git branch (train) | `release/1.0` | Git |
-| Git tag (one ship) | `v1.0.0-beta.6` | Git (**no** `+` metadata in the tag name) |
-| NuGet / csproj Version | `1.0.0-beta.6+zvec.0.7.0` | `ZVec.NET.csproj` + README |
+| Git tag (one ship) | `v1.0.0-rc1` | Git |
+| NuGet / csproj Version | `1.0.0-rc1` | `ZVec.NET.csproj` + README |
+| ZVec native pin | `zvec 0.9.0` | `PackageReleaseNotes` + README |
 
-`+zvec.0.7.0` is **build metadata** (native pin), not a branch name. Do **not** put TFM or branch names into the version string.
+Do **not** append `+zvec.*` build metadata: it triggers NuGet.org’s SemVer 2.0 warning. Do **not** put TFM or branch names into the version string.
 
 ### Versions (current 1.0 train)
 
 | Piece | Value |
 |-------|--------|
-| ZVec C++ pin | `0.7.0` |
-| SDK SemVer | `1.0.0-beta.6` |
-| NuGet package | `1.0.0-beta.6+zvec.0.7.0` |
-| Current git tag | `v1.0.0-beta.6` (when published) |
+| ZVec C++ pin | `0.9.0` |
+| SDK SemVer | `1.0.0-rc1` |
+| NuGet package | `1.0.0-rc1` |
+| Current git tag | `v1.0.0-rc1` (when published) |
 
-**Upgrade:** consumers on ≤`1.0.0-beta.5.x` must move to beta.6 (ABI floor `0.7.0`). After publish, maintainers may optionally unlist or mark deprecated older betas on nuget.org — advise upgrade first; do not yank without notice.
+**Policy:** plain `1.0.0` / tag `v1.0.0` is reserved for upstream ZVec `1.0.0`. After that, SDK versions track upstream major.minor (`1.1.0`, `1.2.0`, …); SDK-only fixes use patch numbers (`1.1.1`, `1.1.2`, …).
+
+**Upgrade:** consumers on the `1.0.0-beta.*` train move to `1.0.0-rc1` (ABI floor `0.9.0`). After publish, maintainers may optionally unlist or mark deprecated older betas on nuget.org — advise upgrade first; do not yank without notice.
 
 ### Daily work vs ship/maintain
 
@@ -138,9 +141,9 @@ Bug in a published alpha/RTM on the 1.0 line:
 1. git fetch && git checkout release/1.0 && git pull
 2. git checkout -b hotfix/1.0-null-filter
 3. PR → release/1.0   (not → development)
-4. On release/1.0: bump Version in csproj (e.g. 1.0.0-beta.6+zvec.0.7.0)
+4. On release/1.0: bump Version in csproj (e.g. `1.0.0-rc1`; no `+zvec` metadata)
 5. **Local:** run `build/ci/simulate-pack.ps1` to green (Pack-parity; do not discover failures on remote Pack)
-6. Tag `v1.0.0-beta.4` on release/1.0 → **Publish NuGet** (reuses same-SHA green Pack, or Packs inline)
+6. Tag `v1.0.0-rc1` on release/1.0 → **Publish NuGet** (reuses same-SHA green Pack, or Packs inline)
 7. Merge release/1.0 → main, then main → development (so the fix is not lost)
 ```
 
@@ -160,7 +163,7 @@ There is **one** shared `development`. Each `release/X.Y` only receives:
 - **hotfix/** PRs aimed at that release line, plus
 - selective cherry-picks from `main` when you choose to back-port.
 
-There is **no** merge of “different development branches into different `release/X.x.x-alpha+zvec…` branches.”
+There is **no** merge of “different development branches into different `release/X.x.x-*` branches.”
 
 ### What Actions run where
 
@@ -251,5 +254,5 @@ Do not commit `docs/llms-full.txt` or the MkDocs `site/` output.
 8. **LINQ:** Apply LINQ to **results** only. Expression filters on `IZvecCollection<T>` translate to native filter strings — do **not** add a custom `IQueryable` provider over the engine.
 9. **Testing:** Run the `ZVec.NET.Tests` project. Unit tests cover pure managed logic (including Mapping / typed façade). Native-backed integration/memory tests use the real `zvec_c_api` binary and **Skip** when it is not available locally or on PR/push managed CI. **Pack CI** passes `require_native` so win-x64 / linux-x64 / osx-arm64 integration tests run against CI-built artifacts (failures fail the pipeline). `NativeLibraryResolver.SetMockLibrary` is reserved for missing-path / failure-path tests only. Typed ODM overhead: `TypedOdmOverheadBench` in `ZVec.NET.Benchmarks`.
 
-If you are unsure where to start, check the Issues tab for "good first 
+If you are unsure where to start, check the Issues tab for "good first
 issue" tags!

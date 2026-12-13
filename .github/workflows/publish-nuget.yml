@@ -131,6 +131,11 @@ jobs:
       (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     steps:
+      # Needed for build/ci/check-nupkg.py (tag/nupkg/12-RID assertions).
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
       - name: Download packages from Pack run
         if: needs.resolve-pack-run.outputs.need_pack != 'true'
         uses: actions/download-artifact@v4
@@ -153,6 +158,11 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Assert nupkg present
         shell: bash
         run: |
@@ -160,22 +170,20 @@ jobs:
           ls -la artifacts/nuget
           test -n "$(ls artifacts/nuget/ZVec.NET.*.nupkg 2>/dev/null | head -n1)"
 
-      - name: Assert nupkg version matches tag
+      - name: Assert nupkg version + 12 RIDs match tag
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
         run: |
           set -euo pipefail
           TAG="${GITHUB_REF_NAME}"
-          EXPECT="${TAG#v}"
-          NUPKG=$(ls artifacts/nuget/ZVec.NET.*.nupkg | grep -v symbols | head -n1)
-          BASE=$(basename "$NUPKG" .nupkg)
-          # ZVec.NET.1.0.0-beta.3.1.nupkg → 1.0.0-beta.3.1 (NuGet drops +build metadata)
-          GOT="${BASE#ZVec.NET.}"
-          echo "tag=$TAG expect_version=$EXPECT nupkg_version=$GOT"
-          if [[ "$GOT" != "$EXPECT" ]]; then
-            echo "::error::nupkg version '$GOT' does not match tag SemVer '$EXPECT'"
-            exit 1
-          fi
+          echo "tag=$TAG"
+          # v1.0.0-rc1 → ZVec.NET.1.0.0-rc1.nupkg (plain SemVer, no +metadata).
+          # The 1.0.0 stable slot is reserved for upstream ZVec 1.0.0.
+          # Also asserts 12 RIDs, maccatalyst absence, snupkg, and the 250 MiB cap.
+          python build/ci/check-nupkg.py \
+            --dir artifacts/nuget \
+            --tag "$TAG" \
+            --max-mib 250
 
       # NuGet/login `user` = nuget.org username of the person who CREATED the Trusted
       # Publishing policy — NOT the package owner org (AdamSystems). Wrong value → HTTP 401

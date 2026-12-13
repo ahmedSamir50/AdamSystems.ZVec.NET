@@ -8,7 +8,11 @@
 | `zvec-prebuilt.json` | Manifest: 10 upstream archives, 11 prebuilt RIDs, archive SHA-256, extract paths |
 | `build-android.sh` | NDK CMake build (API 34) → `android-x64` (x86_64 emulators); `android-arm64` is consumed from upstream prebuilts |
 | `validate-consumer.sh` | Clean `dotnet new` app + restore local `.nupkg` + create collection smoke |
-| `simulate-pack.ps1` | **Mandatory local Pack-parity gate** before remote Pack/tag: reuse Pack native artifacts → Win+Docker Linux managed (`ZVEC_REQUIRE_NATIVE=1`) → pack → win+linux consumers (rc 0) |
+| `simulate-pack.ps1` | **Mandatory local Pack-parity gate** before remote Pack/tag: verify/fetch 11 prebuilts + optional local `android-x64` → Win+Docker Linux managed (`ZVEC_REQUIRE_NATIVE=1`) → pack + `.nupkg` assertions → win-x64/linux-x64/linux-musl-x64 consumers (rc 0) |
+| `assemble-pack-runtimes.sh` | Pack job assembly: clean `runtimes/*/native`, copy 12 artifact dirs, skip `SOFT_RIDS`, assert HARD (android-x64 can never be soft) |
+| `check-nupkg.py` | Assert plain nupkg version/tag (`1.0.0-rc1`, no `+metadata`), native pin in release notes, 12 RID folders, snupkg, repository commit, 250 MiB cap |
+| `deploy-native-artifact.sh` | Deploy one CI native artifact; fails fast on empty/wrong/truncated library |
+| `resolve-mike-version.sh` | `docs.yml` mike version + `latest` alias resolution (tag `v1.0.0-rc1` → `1.0.0-rc1` + latest) |
 | `docker-linux-managed.sh` | Helper for `simulate-pack.ps1` Linux managed suite (`sdk:10.0-noble` + SDK 8/9 AppHost packs; tests **net8.0** only) |
 | `docker-linux-native.ps1` / `docker-linux-native.sh` | Local **linux-x64** `zvec_c_api` via `ubuntu:24.04`. On Windows use the `.ps1` (explicit `D:/…:/src` mount). Inner script strips `\r` from scripts/makefiles under `external/zvec` because host `core.autocrlf=true` otherwise breaks snowball (`perl\r`); Linux checkouts are already LF and do not need that. Build dir is container `/tmp` (object writes off the Windows mount); source stays mounted so nested git submodules still work for zvec’s thirdparty patches. |
 | `verify-release-provenance.sh` | After a tag: assert Pack `head_sha` == tag commit, Pack `conclusion=success`, optional nuspec commit check (needs `gh` + git; no secrets) |
@@ -27,7 +31,7 @@ Most native binaries are consumed from upstream ZVec `v0.9.0` prebuilt SDK
 archives. `android-x64` is the one supplemental source-built RID (NDK) because
 upstream does not publish an x86_64 Android archive; this preserves Windows/Intel
 MAUI emulator support. The old Windows/iOS/Catalyst source-build patch pipeline
-was removed for `0.9.0`.
+was removed for `1.0.0-rc1`.
 
 **Linux teardown fix branch:** after changing init/teardown, run the full local matrix before opening a PR:
 
@@ -39,7 +43,9 @@ was removed for `0.9.0`.
 
 ```powershell
 # From repo root (Windows host; Docker required for linux gates)
-powershell -NoProfile -File build/ci/simulate-pack.ps1 -SkipDownload
+powershell -NoProfile -File build/ci/simulate-pack.ps1
+# Pack-only quick check (prints SIMULATE_PACK_PARTIAL by design):
+#   -SkipFetch -SkipWinManaged -SkipLinuxManaged -SkipConsumers
 ```
 
 Linux consumer smoke uses normal `Environment.Exit(0)` after Shutdown (Windows may still use `TerminateProcess`).
@@ -136,7 +142,7 @@ Behavior:
 
 Consumer-facing matrix: [README.md — Native RIDs](../../README.md#native-rids-nuget-runtimes).
 
-`0.9.0` ships **12 RIDs**: 11 prebuilt from upstream ZVec `v0.9.0` SDK archives
+`1.0.0-rc1` ships **12 RIDs**: 11 prebuilt from upstream ZVec `v0.9.0` SDK archives
 plus a source-built `android-x64`:
 
 | RID | Notes |
@@ -146,7 +152,7 @@ plus a source-built `android-x64`:
 | `android-x64` | **Source-built** via NDK (x86_64 Android emulators) |
 | `ios-arm64`, `iossimulator-arm64` | iOS device + simulator prebuilts |
 
-`maccatalyst-arm64` is **no longer shipped** in `0.9.0` (upstream has no
+`maccatalyst-arm64` is **no longer shipped** in `1.0.0-rc1` (upstream has no
 archive; consumer-breaking upgrade note). `android-x64` remains supported and
 is the only supplemental source-built RID; Windows/Intel MAUI emulator users
 are not dropped.
@@ -157,7 +163,9 @@ are not dropped.
 development  → daily PRs
 main         → stable trunk (cut releases from here)
 release/1.0  → 1.0.x maintenance (hotfixes + tags)
-tag v1.0.0-beta.4  → nuget.org + GitHub Packages (Version 1.0.0-beta.4+zvec.0.6.0; Publish requires same-SHA green Pack or Packs inline)
+tag v1.0.0-rc1  → nuget.org + GitHub Packages (Version 1.0.0-rc1; Publish requires same-SHA green Pack or Packs inline)
+                 → docs mike 1.0.0-rc1 + latest
+# stable v1.0.0 / 1.0.0 is reserved for upstream zvec 1.0.0 (no +metadata)
 ```
 
 **GitHub Packages:** Publish dual-pushes `.nupkg` (not `.snupkg`) to `nuget.pkg.github.com/{owner}`. Primary install remains nuget.org; optional consumers need a PAT with `read:packages` — see [CONTRIBUTING.md](../../CONTRIBUTING.md).

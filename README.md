@@ -5,7 +5,7 @@
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![.NET](https://img.shields.io/badge/.NET-8%20%7C%209%20%7C%2010-512bd4.svg)](https://dotnet.microsoft.com/)
 
-> **Stable** — `0.9.0+zvec.0.9.0`. Native AOT compatible. PackageId **`ZVec.NET`** on nuget.org (tag `v0.9.0`). This version line replaces the `1.0.0-beta.x` train; see [Migrating from `1.0.0-beta.x`](#migrating-from-100-betax--090). Distinct from the unrelated NuGet package named [`Zvec`](https://www.nuget.org/packages/Zvec).
+> **Release candidate 1** — `1.0.0-rc1` (native pin ZVec `0.9.0`). Native AOT compatible. PackageId **`ZVec.NET`** on nuget.org (tag `v1.0.0-rc1`). This release candidate supersedes the `1.0.0-beta.x` train; stable `1.0.0` is reserved for upstream ZVec `1.0.0`. See [Migrating from `1.0.0-beta.x`](#migrating-from-100-betax). Distinct from the unrelated NuGet package named [`Zvec`](https://www.nuget.org/packages/Zvec).
 
 **Production .NET SDK for [Alibaba ZVec](https://github.com/alibaba/zvec)** — DI, typed ODM, async, SafeHandles, full indexes/FTS, and mobile RIDs. Not a thin P/Invoke wrapper.
 
@@ -78,7 +78,7 @@ Install this SDK as **`ZVec.NET`** — not `Zvec`.
 
 Managed TFMs are `net8.0` / `net9.0` / `net10.0` (samples need .NET 10). Natives ship under `runtimes/{rid}/native/`.
 
-`0.9.0` ships **12 RIDs**: **11 prebuilt** upstream ZVec `v0.9.0` SDK archives, hash-pinned in [`build/ci/zvec-prebuilt.json`](https://github.com/ahmedSamir50/AdamSystems.ZVec.NET/blob/main/build/ci/zvec-prebuilt.json), plus a **source-built `android-x64`** (NDK r26d, API 34) because upstream publishes no x86_64 Android archive. Engineering detail: [build/ci/README.md](https://github.com/ahmedSamir50/AdamSystems.ZVec.NET/blob/main/build/ci/README.md#rid-ship-gate).
+This release ships **12 RIDs**: **11 prebuilt** upstream ZVec `v0.9.0` SDK archives, hash-pinned in [`build/ci/zvec-prebuilt.json`](https://github.com/ahmedSamir50/AdamSystems.ZVec.NET/blob/main/build/ci/zvec-prebuilt.json), plus a **source-built `android-x64`** (NDK r26d, API 34) because upstream publishes no x86_64 Android archive. Engineering detail: [build/ci/README.md](https://github.com/ahmedSamir50/AdamSystems.ZVec.NET/blob/main/build/ci/README.md#rid-ship-gate).
 
 | RID | Native file | Source | Status |
 |-----|-------------|--------|--------|
@@ -95,7 +95,7 @@ Managed TFMs are `net8.0` / `net9.0` / `net10.0` (samples need .NET 10). Natives
 | `ios-arm64` | `libzvec_c_api.dylib` | Upstream prebuilt | Ship |
 | `iossimulator-arm64` | `libzvec_c_api.dylib` | Upstream prebuilt | Ship |
 
-**Dropped in `0.9.0`:** `maccatalyst-arm64` — upstream `v0.9.0` publishes no Mac Catalyst archive. This is the only consumer-breaking RID change; MAUI apps targeting Mac Catalyst must stay on the `1.0.0-beta.x` train or ship their own native binary.
+**Dropped in `1.0.0-rc1`:** `maccatalyst-arm64` — upstream `v0.9.0` publishes no Mac Catalyst archive. This is the only consumer-breaking RID change; MAUI apps targeting Mac Catalyst must stay on the `1.0.0-beta.x` train or ship their own native binary.
 
 #### Never supported / feature limits (not a RID packaging issue)
 
@@ -114,20 +114,22 @@ Package size grows with each RID. Pack enforces a **250 MiB** package cap (see t
 ### Install
 
 ```bash
-dotnet add package ZVec.NET --version 0.9.0
+dotnet add package ZVec.NET --version 1.0.0-rc1
 ```
 
-Version scheme: `0.9.0+zvec.0.9.0` (SDK SemVer + pinned native). TFMs are `lib/net8.0` … `lib/net10.0` — **not** encoded in the version string. Local tests Skip if the native for your RID is missing; Pack CI requires pack-required RID natives. Managed CI / `simulate-pack` run tests on **net8.0** only (LTS floor); the package still ships net8/net9/net10.
+Version scheme: plain SemVer `1.0.0-rc1`; the native pin (`zvec 0.9.0`) is in the release notes, **not** appended as `+metadata` (that triggers NuGet.org’s SemVer 2.0 warning). TFMs are `lib/net8.0` … `lib/net10.0` — **not** encoded in the version string. Local tests Skip if the native for your RID is missing; Pack CI requires pack-required RID natives. Managed CI / `simulate-pack` run tests on **net8.0** only (LTS floor); the package still ships net8/net9/net10.
 
-#### Migrating from `1.0.0-beta.x` → `0.9.0`
+#### Migrating from `1.0.0-beta.x`
 
-`0.9.0` is a **version reset** to match upstream ZVec `v0.9.0`. NuGet SemVer orders `0.9.0` **below** `1.0.0-beta.6`, so `--prerelease` will not upgrade existing pins automatically — request `0.9.0` explicitly:
+`1.0.0-rc1` is **release candidate 1** and the successor to the `1.0.0-beta.x` train; it wraps upstream ZVec `0.9.0` (native pin recorded in release notes). SemVer orders `1.0.0-rc1` **above** every `1.0.0-beta.*`, so this is an upgrade, not a downgrade:
 
 ```bash
-dotnet add package ZVec.NET --version 0.9.0
+dotnet add package ZVec.NET --prerelease
+# or pin the release candidate explicitly
+dotnet add package ZVec.NET --version 1.0.0-rc1
 ```
 
-After publication, all seven `1.0.0-beta.*` versions are deprecated on nuget.org and point to `0.9.0`:
+After publication, all seven `1.0.0-beta.*` versions are deprecated on nuget.org and point to `1.0.0-rc1`:
 
 `1.0.0-beta.2`, `1.0.0-beta.3`, `1.0.0-beta.3.1`, `1.0.0-beta.3.2`, `1.0.0-beta.4`, `1.0.0-beta.5`, `1.0.0-beta.6`
 
@@ -677,7 +679,7 @@ Job names are lowercase (`medium` / `short`). Classes: `QueryThroughputBench`, `
 | Symptom | Likely cause / fix |
 |---------|-------------------|
 | `DllNotFoundException` / native load failure | Host RID not in the nupkg, or local `runtimes/{rid}/native/` is empty. Check [supported vs not-yet RIDs](#native-rids-nuget-runtimes). Use a shipped RID, or build/deploy natives (see [CONTRIBUTING.md](https://github.com/ahmedSamir50/AdamSystems.ZVec.NET/blob/main/CONTRIBUTING.md)). |
-| `ZVecAbiMismatchException` | Native ABI below floor or major mismatch. Use a package whose `+zvec.*` pin matches the shipped `zvec_c_api`. |
+| `ZVecAbiMismatchException` | Native ABI below floor or major mismatch. Use the package whose release notes pin the matching `zvec_c_api` version. |
 | Create fails: path already exists | Use `factory.Open` / `OpenMode = OpenOnly`, or `factory.OpenOrCreate` / default DI `OpenOrCreate`. |
 | Linux process exit 139 on stop | Fixed in **`1.0.0-beta.3.2`**: was often log-config double-free after ownership transfer ([#619](https://github.com/alibaba/zvec/issues/619)); SDK no longer destroys log config after `zvec_config_data_set_log_config`. Upgrade to ≥3.2 (or ≥beta.4); ensure factory `Shutdown` / DI host stop. Do not try/catch SIGSEGV. |
 | `PlatformNotSupportedException` (RaBitQ) | RaBitQ is built for Windows x64, Linux/macOS x64+ARM64, and Android/iOS ARM64; stub elsewhere ([feature limits](#never-supported--feature-limits-not-a-rid-packaging-issue)). |
@@ -694,16 +696,16 @@ Job names are lowercase (`medium` / `short`). Classes: `QueryThroughputBench`, `
 
 | What | Format | Example |
 |------|--------|---------|
-| **SDK version** | SemVer | `0.9.0` |
-| **ZVec native pin** | Build metadata after `+` | `+zvec.0.9.0` |
+| **SDK version** | SemVer | `1.0.0-rc1` |
+| **ZVec native pin** | Release notes / README | `zvec 0.9.0` |
 | **.NET target** | TFM + `lib/` folder | `net8.0` (LTS) |
 | **ABI floor** | `ZVecNativeAbi` | Minimum `0.9.0`, same major |
-| **Git tag** | `v` + SemVer (no `+`) | `v0.9.0` |
-| **Git branch (train)** | `release/0.9` | 0.9.x line |
+| **Git tag** | `v` + SemVer | `v1.0.0-rc1` |
+| **Git branch (train)** | `release/1.0` | 1.0.x line |
 
-NuGet version example: `0.9.0+zvec.0.9.0`. Do **not** put TFM or branch names into the version string. There is **no** branch named `release/0.9.0+zvec.0.9.0`.
+NuGet version example: `1.0.0-rc1`. No `+build` metadata: it triggers NuGet.org’s SemVer 2.0 warning. Do **not** put TFM or branch names into the version string. There is **no** branch named `release/1.0.0-rc1`.
 
-**Version reset:** the published `1.0.0-beta.*` train preceded the upstream-aligned `0.9.0` version line. NuGet orders `0.9.0` below `1.0.0-beta.6`, so existing beta pins must request `0.9.0` explicitly. See [Migrating from `1.0.0-beta.x`](#migrating-from-100-betax--090).
+**Version policy:** this release is `1.0.0-rc1`; plain `1.0.0` / tag `v1.0.0` is reserved for upstream ZVec `1.0.0`. After that, SDK versions track upstream **major.minor** (`1.1.0`, `1.2.0`, …); SDK-only fixes use **patch** numbers (`1.1.1`, `1.1.2`, …). No `+zvec` metadata. See [Migrating from `1.0.0-beta.x`](#migrating-from-100-betax).
 
 At startup the ABI gate requires:
 1. `zvec_check_version(MinimumMajor, MinimumMinor, MinimumPatch)` (native ≥ minimum), **and**

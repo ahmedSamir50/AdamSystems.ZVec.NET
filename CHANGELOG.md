@@ -2,22 +2,37 @@
 
 All notable changes to ZVec.NET are documented in this file.
 
-## [0.9.0] — Unreleased
+## [1.0.0-rc1] — Unreleased
 
 Native pin: **zvec 0.9.0** (was 0.7.0). ABI floor: **0.9.0** (`ZVecNativeAbi.MinimumMinor = 9`).
+Package version: **`1.0.0-rc1`** (NuGet `1.0.0-rc1`, git tag `v1.0.0-rc1`).
+Stable **`1.0.0` / tag `v1.0.0` is reserved** for the future upstream ZVec `1.0.0` release. After that, SDK versions track upstream major.minor (`1.1.0`, `1.2.0`, …); SDK-only fixes use patch numbers (`1.1.1`, `1.1.2`, …). No `+zvec` build metadata.
 
-### Migrating from `1.0.0-beta.x` → `0.9.0`
+### At a glance: 0.7.0 (`1.0.0-beta.6`) → `1.0.0-rc1`
 
-`0.9.0` is a **version reset** to match upstream ZVec `v0.9.0`. NuGet SemVer orders `0.9.0`
-**below** `1.0.0-beta.6`, so `dotnet add package ZVec.NET --prerelease` will keep resolving the
-beta train. Existing beta pins must request the stable version explicitly:
+This is the delta from the last 0.7.0-based package, not just from the previous beta:
+
+- **Native:** ZVec `0.7.0` → `0.9.0`; ABI floor `0.9.0`; 12 shipped RIDs (11 prebuilt + source-built `android-x64`; `maccatalyst-arm64` dropped; `win-arm64` and musl RIDs added).
+- **New search features:** grouped search (`ZVecGroupResult`/`ZVecGroupResult<T>`), IVF PQ4/PQ8 + FastScan + OPQ, Uniform UINT4/7/8, FTS `code` filter, metadata-only `VectorUint8`.
+- **Projection/durability:** `OutputFields` on Query/GroupBy/Fetch, multi-query top-level `outputFields`, `Flush`/`FlushAsync`, `GetIoBackendInfo`, schema max-doc.
+- **Defaults:** IVF `1024/10/10/false`, Invert range on, Vamana two-pass on; HNSW `16/200` intentionally kept.
+- **Fixes/behavior:** single sparse-vector/one-item multi-query guards, DiskANN platform/docs corrected, stale error constants removed.
+- **Interfaces:** `QueryGroupBy` return type changed (recompile) and additive members ship throwing default interface implementations.
+
+### Migrating from `1.0.0-beta.x` → `1.0.0-rc1`
+
+`1.0.0-rc1` is **release candidate 1** and the successor to the `1.0.0-beta.x` train; it wraps
+upstream ZVec `v0.9.0` (native pin recorded in release notes, not in the package version). SemVer orders `1.0.0-rc1`
+**above** every `1.0.0-beta.*`, so existing beta pins upgrade normally:
 
 ```bash
-dotnet add package ZVec.NET --version 0.9.0
+dotnet add package ZVec.NET --prerelease
+# or pin the release candidate explicitly
+dotnet add package ZVec.NET --version 1.0.0-rc1
 ```
 
 **Deprecation (post-publish, nuget.org Portal):** all seven published `1.0.0-beta.*` versions are
-deprecated with a pointer to `0.9.0`:
+deprecated with a pointer to `1.0.0-rc1`:
 
 `1.0.0-beta.2`, `1.0.0-beta.3`, `1.0.0-beta.3.1`, `1.0.0-beta.3.2`, `1.0.0-beta.4`,
 `1.0.0-beta.5`, `1.0.0-beta.6`
@@ -28,7 +43,7 @@ deprecated with a pointer to `0.9.0`:
   `QueryGroupByAsync` now return `IReadOnlyList<ZVecGroupResult>` (was the obsolete
   `IReadOnlyList<ZVecDoc>`, which always threw). Typed `IZvecCollection<T>.QueryGroupBy` /
   `QueryGroupByAsync` return `IReadOnlyList<ZVecGroupResult<T>>`. Recompile consumers against
-  0.9.0; precompiled 0.8.x binaries must not be mixed with the 0.9.0 assembly.
+  1.0.0-rc1; precompiled 0.8.x binaries must not be mixed with the 1.0.0-rc1 assembly.
 - **Additive interface members:** `IZvecCollectionDdl.Flush`/`FlushAsync`,
   `IZvecFactory.GetIoBackendInfo`, projection `Fetch`/`FetchAsync` and multi-query
   `Query`/`QueryAsync` overloads (top-level `outputFields`), and typed
@@ -47,7 +62,7 @@ deprecated with a pointer to `0.9.0`:
 
 ### Changed — defaults aligned with zvec `0.9.0`
 
-| Area | 0.8.x | 0.9.0 |
+| Area | 0.8.x | 1.0.0-rc1 |
 |------|-------|-------|
 | IVF effective build lists (0.8.x passed `CentroidsNum`) | `256` | **`1024`** |
 | IVF `NIters` | hardcoded `0` | **`10`** |
@@ -66,7 +81,7 @@ deprecated with a pointer to `0.9.0`:
   explicitly for upstream-equivalent builds.
 - `ZVecNativeAbi` minimum → `0.9.0`; native pin → `v0.9.0`.
 
-### Added — 0.9.0 surface
+### Added — 1.0.0-rc1 surface
 
 - **12 RIDs:** 11 hash-pinned upstream `v0.9.0` prebuilts + source-built `android-x64`
   (NDK r26d). New: `win-arm64`, `linux-musl-x64`, `linux-musl-arm64`.
@@ -93,7 +108,7 @@ deprecated with a pointer to `0.9.0`:
   (not Linux-only), plus macOS read tuning via `ZVEC_DISKANN_READ_CACHE_MIB` and
   `ZVEC_DISKANN_READ_WORKERS`.
 
-### Planned (post-0.9.0)
+### Planned (post-1.0.0)
 
 - Restrict `V070ApiIntegrationTests` IVF-RaBitQ skip to **Linux x64** (Linux ARM64 currently can run then hit the RaBitQ Arm gate)
 - Optional CI minutes: Pack-only native workflows **only if** `workflow_dispatch` (or `try_*` inputs) stay usable, and `docs.yml` still deploys on `v*` so mike `latest` follows the tag

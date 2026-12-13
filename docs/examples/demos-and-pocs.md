@@ -6,7 +6,7 @@ Advanced and alternate demos live in a **separate repository** — not inside `A
 
 ## Requirements
 
-- **ZVec.NET 1.0.0-beta.6** (`+zvec.0.7.0`) from NuGet
+- **ZVec.NET 1.0.0-rc1** (native pin `zvec 0.9.0`) from NuGet
 - Collections use SDK **`OpenOrCreate`** / DI `OpenMode = OpenOrCreate` (restart-safe)
 - Dense-vector **FP32 HNSW** focus in those demos; group-by is available in the SDK but not used there; INT8/INT4 `EnableRotate` exists in the SDK but is unused there
 

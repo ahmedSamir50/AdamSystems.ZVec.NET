@@ -266,7 +266,15 @@ try {
     foreach ($entry in $plan) {
         $rid = $entry.Rid
         Write-Host "==> $rid ($($entry.Asset))"
+        $nativeDir = Join-Path (Join-Path $RuntimesRoot $rid) 'native'
         try {
+            # Clean before download: a SOFT skip must leave no stale/0.7.0 native
+            # behind for the Pack upload step to pick up.
+            if (Test-Path -LiteralPath $nativeDir) {
+                Get-ChildItem -LiteralPath $nativeDir -Force | Remove-Item -Recurse -Force
+            }
+            New-Item -ItemType Directory -Force -Path $nativeDir | Out-Null
+
             $archivePath = Join-Path $cacheVersionDir $entry.Asset
             $url = $manifest.releaseBaseUrl.TrimEnd('/') + '/' + $entry.Asset
             Get-Archive -Asset $entry.Asset -ExpectedSha256 $entry.Sha256 -Url $url -Destination $archivePath
@@ -282,12 +290,6 @@ try {
                     Write-Warning "no NOTICE/LICENSE file in $($entry.Asset) (archive may ship include/ + lib/ only)"
                 }
             }
-
-            $nativeDir = Join-Path (Join-Path $RuntimesRoot $rid) 'native'
-            if (Test-Path -LiteralPath $nativeDir) {
-                Get-ChildItem -LiteralPath $nativeDir -Force | Remove-Item -Recurse -Force
-            }
-            New-Item -ItemType Directory -Force -Path $nativeDir | Out-Null
 
             Invoke-PrebuiltTool -Arguments @(
                 'extract', '--archive', $archivePath, '--extract-path', $entry.ExtractPath, '--dest-dir', $nativeDir

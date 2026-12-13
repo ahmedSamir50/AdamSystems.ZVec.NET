@@ -208,6 +208,11 @@ stage_rid() {
     local count
     local size
 
+    # Clean before any download/license/extract step: a SOFT skip must leave no
+    # stale/0.7.0 native behind for the Pack upload step to pick up.
+    rm -rf "$native_dir"
+    mkdir -p "$native_dir"
+
     download_archive "$asset" "$sha256" "$archive" || return 1
 
     if [ ! -f "$LICENSE_MARKER_DIR/$asset.done" ]; then
@@ -219,9 +224,6 @@ stage_rid() {
         fi
         : > "$LICENSE_MARKER_DIR/$asset.done"
     fi
-
-    rm -rf "$native_dir"
-    mkdir -p "$native_dir"
 
     "$PY" "$TOOL" extract --archive "$archive" --extract-path "$extract_path" --dest-dir "$native_dir" || return 1
 

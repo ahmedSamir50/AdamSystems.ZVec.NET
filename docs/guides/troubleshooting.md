@@ -3,7 +3,7 @@
 | Symptom | Likely cause / fix |
 |---------|-------------------|
 | `DllNotFoundException` / native load failure | Host RID not in the nupkg, or local `runtimes/{rid}/native/` is empty. See [RIDs](rids.md). Build/deploy natives per [CONTRIBUTING.md](https://github.com/ahmedSamir50/AdamSystems.ZVec.NET/blob/main/CONTRIBUTING.md). |
-| `ZVecAbiMismatchException` | Native ABI below floor or major mismatch. Use a package whose `+zvec.*` pin matches the shipped `zvec_c_api`. |
+| `ZVecAbiMismatchException` | Native ABI below floor or major mismatch. Use the package whose release notes pin the matching `zvec_c_api` version. |
 | Create fails: path already exists | Use `factory.Open` / `OpenMode = OpenOnly`, or `factory.OpenOrCreate` / default DI `OpenOrCreate`. |
 | Linux process exit 139 on stop | Fixed in **`1.0.0-beta.3.2`** (log-config ownership). Upgrade to ≥beta.4; ensure factory `Shutdown` / DI host stop. |
 | `PlatformNotSupportedException` (RaBitQ) | Native builds RaBitQ only for Windows x64, Linux/macOS x64+ARM64, and Android/iOS ARM64. Windows ARM64, Android/iOS x64, and 32-bit processes ship stubs. |

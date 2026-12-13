@@ -61,14 +61,19 @@ $data.prebuiltRidCount = 1
 $tempManifest = Join-Path $temp 'manifest.json'
 $data | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $tempManifest -Encoding utf8
 $tempCache = Join-Path $temp 'cache'
-$r = Invoke-Fetch @('-ManifestPath', $tempManifest, '-CacheDir', $tempCache, '-Rids', 'win-x64')
+$tempRuntimes = Join-Path $temp 'runtimes'
+$r = Invoke-Fetch @('-ManifestPath', $tempManifest, '-CacheDir', $tempCache, '-Rids', 'win-x64', '-RuntimesRoot', $tempRuntimes)
 Assert-True ($r.Code -eq 1) "corrupt exit=$($r.Code): $($r.Text)"
 Assert-True ($r.Text -match 'SHA-256 MISMATCH') 'corrupt hash message missing'
 
-Write-Host '== soft RID skips and exits 0 =='
-$r = Invoke-Fetch @('-ManifestPath', $tempManifest, '-CacheDir', $tempCache, '-Rids', 'win-x64', '-SoftRids', 'win-x64')
+Write-Host '== soft RID skips, exits 0, and removes stale native =='
+$staleDir = Join-Path $tempRuntimes 'win-x64\native'
+New-Item -ItemType Directory -Force -Path $staleDir | Out-Null
+Set-Content -LiteralPath (Join-Path $staleDir 'zvec_c_api.dll') -Value 'stale-0.7.0'
+$r = Invoke-Fetch @('-ManifestPath', $tempManifest, '-CacheDir', $tempCache, '-Rids', 'win-x64', '-SoftRids', 'win-x64', '-RuntimesRoot', $tempRuntimes)
 Assert-True ($r.Code -eq 0) "soft exit=$($r.Code): $($r.Text)"
 Assert-True ($r.Text -match 'skipped \(soft\)') 'soft skip message missing'
+Assert-True (-not (Test-Path (Join-Path $staleDir 'zvec_c_api.dll'))) 'stale native survived a SOFT skip'
 
 Remove-Item -LiteralPath $temp -Recurse -Force
 Write-Host 'G2T_PS_OK'

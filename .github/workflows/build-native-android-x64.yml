@@ -47,6 +47,15 @@ jobs:
           chmod +x build/ci/build-android.sh build/ci/deploy-native.sh
           ./build/ci/build-android.sh x86_64
 
+      - name: Validate Android x64 ELF
+        run: |
+          set -euo pipefail
+          python build/ci/zvec-prebuilt-tool.py validate \
+            --rid android-x64 \
+            --file src/Core/ZVec.NET/runtimes/android-x64/native/libzvec_c_api.so \
+            --expect-format elf \
+            --expect-machine x64
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:

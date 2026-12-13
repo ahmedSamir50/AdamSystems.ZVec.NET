@@ -79,10 +79,13 @@ set -e
 [ "$rc" -eq 1 ] || fail "corrupt exit=$rc (expected 1): $out"
 printf '%s\n' "$out" | grep -q 'SHA-256 MISMATCH' || fail "corrupt hash message missing: $out"
 
-echo "== soft RID skips and exits 0 =="
+echo "== soft RID skips, exits 0, and removes stale native =="
+mkdir -p "$temp/runtimes/win-x64/native"
+printf 'stale-0.7.0' > "$temp/runtimes/win-x64/native/zvec_c_api.dll"
 out="$(run_fetch --manifest "$temp/manifest.json" --cache-dir "$temp/cache" --runtimes-root "$temp/runtimes" --rids win-x64 --soft-rids win-x64 2>&1)" \
     || fail "soft RID exited non-zero: $out"
 printf '%s\n' "$out" | grep -q 'skipped (soft)' || fail "soft skip message missing: $out"
 printf '%s\n' "$out" | grep -q 'Skipped (soft): 1' || fail "soft summary missing: $out"
+[ ! -e "$temp/runtimes/win-x64/native/zvec_c_api.dll" ] || fail "stale native survived a SOFT skip"
 
 echo "G2T_BASH_OK"
