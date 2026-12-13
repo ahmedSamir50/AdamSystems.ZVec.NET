@@ -116,8 +116,8 @@ Shipped before the Linux teardown ownership fix ([alibaba/zvec#619](https://gith
 | Item | Why |
 |------|-----|
 | **Blazor WebAssembly** | No native `zvec_c_api` RID |
-| **HNSW-RaBitQ on ARM** | Upstream ISA (x86_64 + AVX2 only); SDK throws `PlatformNotSupportedException` before native call — see [Index Types](#index-types) |
-| **DiskANN on non-Linux** | Upstream Linux-only (libaio optional via dlopen); same SDK gate — see [Index Types](#index-types) |
+| **HNSW-RaBitQ on Windows ARM64 / Android-iOS x64 / 32-bit** | Upstream builds RaBitQ for Windows x64, Linux/macOS x64+ARM64, and Android/iOS ARM64; stub libraries elsewhere. SDK throws `PlatformNotSupportedException` before native call — see [Index Types](#index-types) |
+| **DiskANN on 32-bit** | DiskANN requires a 64-bit Windows/Linux/macOS/Android/iOS process; libaio/io_uring are optional (pread fallback). Same SDK gate — see [Index Types](#index-types) |
 
 Package size grows with each RID. There is **no** fixed 50 MB gate — see pack workflow / release notes for measured size.
 
@@ -418,8 +418,8 @@ ZVec.NET is built for thread-safe use against the native engine:
 | **HNSW** | General-purpose ANN | `ZVecHnswIndexParam` | All supported RIDs |
 | **Flat** | Exact search (small datasets) | `ZVecFlatIndexParam` | All supported RIDs |
 | **IVF** | Clustered ANN | `ZVecIvfIndexParam` | All supported RIDs |
-| **HNSW-RaBitQ** | Quantized HNSW | `ZVecHnswRabitqIndexParam` | **x86_64 with AVX2 or higher only** — not available on ARM. SDK throws `PlatformNotSupportedException` on Arm/Arm64. |
-| **DiskANN** | Disk-based ANN | `ZVecDiskAnnIndexParam` | **Linux only**; libaio optional (async I/O via dlopen, else synchronous pread). SDK throws `PlatformNotSupportedException` on non-Linux. |
+| **HNSW-RaBitQ** | Quantized HNSW | `ZVecHnswRabitqIndexParam` | Windows x64, Linux/macOS x64+ARM64, Android/iOS ARM64. **C API gap:** HNSW-RaBitQ index params are not constructible via `zvec_index_params_create` in `v0.9.0`, so the SDK still throws `NotSupportedException` for this type. |
+| **DiskANN** | Disk-based ANN | `ZVecDiskAnnIndexParam` | Every 64-bit Windows/Linux/macOS/Android/iOS target (x64 or ARM64). libaio/io_uring optional; pread fallback. SDK throws `PlatformNotSupportedException` on 32-bit. |
 | **Vamana** | Graph-based ANN | `ZVecVamanaIndexParam` | All supported RIDs |
 | **Invert** | Scalar field index | `ZVecInvertIndexParam` | All supported RIDs |
 | **FTS** | Full-text search | `ZVecFtsIndexParam` | All supported RIDs |
@@ -513,7 +513,24 @@ var hits = col.Query(
 
 **Query-by-id** — set `ZVecQuery.DocumentId` to load that document’s embedding (extra managed `Fetch`), then search. Result docs already include IDs from native.
 
-**Group-by** — `QueryGroupBy` / `QueryGroupByAsync` remain **not executable** (`[Obsolete]`; throw `NotSupportedException`). Python’s `group_by_query` works through **pybind11 → C++** `Collection::GroupByQuery` (not `c_api.h`). The C API has `zvec_group_by_vector_query_*` builders (bound internally) but no `zvec_collection_group_by_query` next to `zvec_collection_query` / `zvec_collection_multi_query`.
+**Group-by** — `QueryGroupBy` / `QueryGroupByAsync` execute `zvec_collection_group_by_query` and return `ZVecGroupResult` (or `ZVecGroupResult<T>` on typed collections):
+
+```csharp
+var groups = col.QueryGroupBy(new ZVecGroupByQuery
+{
+    GroupByField = "category",
+    GroupSize = 2,
+    Topk = 10,
+    OutputFields = ["title"], // null = all scalar fields; [] throws
+    IncludeVector = false,
+    Query = new ZVecQuery { FieldName = "embedding", Vector = vec }
+});
+
+foreach (var group in groups)
+    Console.WriteLine($"{group.GroupByValue}: {group.Docs.Count} docs");
+```
+
+`GroupByValue` is native's string form of the grouping key (numeric/boolean keys are stringified).
 
 ### CRUD (typed)
 
@@ -644,8 +661,8 @@ Job names are lowercase (`medium` / `short`). Classes: `QueryThroughputBench`, `
 | `ZVecAbiMismatchException` | Native ABI below floor or major mismatch. Use a package whose `+zvec.*` pin matches the shipped `zvec_c_api`. |
 | Create fails: path already exists | Use `factory.Open` / `OpenMode = OpenOnly`, or `factory.OpenOrCreate` / default DI `OpenOrCreate`. |
 | Linux process exit 139 on stop | Fixed in **`1.0.0-beta.3.2`**: was often log-config double-free after ownership transfer ([#619](https://github.com/alibaba/zvec/issues/619)); SDK no longer destroys log config after `zvec_config_data_set_log_config`. Upgrade to ≥3.2 (or ≥beta.4); ensure factory `Shutdown` / DI host stop. Do not try/catch SIGSEGV. |
-| `PlatformNotSupportedException` (RaBitQ) | HNSW-RaBitQ needs x86_64 + AVX2; not available on Arm/Arm64 ([feature limits](#never-supported--feature-limits-not-a-rid-packaging-issue)). |
-| `PlatformNotSupportedException` (DiskANN) | DiskANN is Linux-only (libaio optional) ([feature limits](#never-supported--feature-limits-not-a-rid-packaging-issue)). |
+| `PlatformNotSupportedException` (RaBitQ) | RaBitQ is built for Windows x64, Linux/macOS x64+ARM64, and Android/iOS ARM64; stub elsewhere ([feature limits](#never-supported--feature-limits-not-a-rid-packaging-issue)). |
+| `PlatformNotSupportedException` (DiskANN) | DiskANN requires a 64-bit Windows/Linux/macOS/Android/iOS process ([feature limits](#never-supported--feature-limits-not-a-rid-packaging-issue)). |
 
 | IL2070/IL2091 warnings during AOT publish | Fixed in **`1.0.0-beta.5`** — SDK now uses `[DynamicallyAccessedMembers]`. Upgrade package. Consumer POCOs need no annotations. |
 | Expression filter throws | Method calls / unsupported shapes — use `ZVecFilterBuilder` or `products.Untyped`. |

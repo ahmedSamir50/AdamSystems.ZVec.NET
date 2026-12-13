@@ -383,6 +383,48 @@ public sealed class ZVecCollection<
     /// <inheritdoc/>
     public ValueTask OptimizeAsync(CancellationToken ct = default) => Untyped.OptimizeAsync(ct);
 
+    /// <inheritdoc/>
+    public void Flush() => Untyped.Flush();
+
+    /// <inheritdoc/>
+    public ValueTask FlushAsync(CancellationToken ct = default) => Untyped.FlushAsync(ct);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ZVecGroupResult<T>> QueryGroupBy(ZVecGroupByQuery groupQuery)
+    {
+        var groups = Untyped.QueryGroupBy(groupQuery);
+        var results = new ZVecGroupResult<T>[groups.Count];
+        for (var i = 0; i < groups.Count; i++)
+        {
+            results[i] = new ZVecGroupResult<T>
+            {
+                GroupByValue = groups[i].GroupByValue,
+                Hits = MapHits(groups[i].Docs)
+            };
+        }
+
+        return results;
+    }
+
+    /// <inheritdoc/>
+    public async ValueTask<IReadOnlyList<ZVecGroupResult<T>>> QueryGroupByAsync(
+        ZVecGroupByQuery groupQuery,
+        CancellationToken ct = default)
+    {
+        var groups = await Untyped.QueryGroupByAsync(groupQuery, ct).ConfigureAwait(false);
+        var results = new ZVecGroupResult<T>[groups.Count];
+        for (var i = 0; i < groups.Count; i++)
+        {
+            results[i] = new ZVecGroupResult<T>
+            {
+                GroupByValue = groups[i].GroupByValue,
+                Hits = MapHits(groups[i].Docs)
+            };
+        }
+
+        return results;
+    }
+
     private string ResolveDenseVectorStorageName(Expression<Func<T, ReadOnlyMemory<float>>> vectorProperty)
     {
         var mapped = ZVecMemberPath.ResolveProperty(_model, vectorProperty);

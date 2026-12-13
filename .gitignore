@@ -37,6 +37,8 @@ compile_commands.json
 !/src/Core/ZVec.NET/runtimes/**
 !/src/Core/ZVec.NET/runtimes/**/
 *.dylib
+# Native dylibs in runtimes/ are tracked (NuGet packaging needs osx/ios assets)
+!/src/Core/ZVec.NET/runtimes/**/*.dylib
 *.exe
 *.pdb
 *.lib
@@ -72,3 +74,7 @@ _sim_pack_run.log
 # Local-only; may contain machine-absolute paths — never commit
 /build/ci/_push.json
 /build/ci/push-api-commit.ps1
+# Hash-pinned upstream prebuilt archive cache (fetch-prebuilt-natives; never commit)
+/_prebuilt_cache/
+zvec_v090_release_plan.md
+/DEVELOPMENT_LOG.md
