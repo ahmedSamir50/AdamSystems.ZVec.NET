@@ -1,0 +1,65 @@
+name: Build Android x64
+
+# android-x64 is the one supplemental source-built RID: upstream v0.9.0 ships
+# only android-arm64, but Windows/Intel MAUI users need x86_64 emulator support.
+# This workflow is called by pack.yml and can be dispatched manually.
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  android-x64:
+    name: android-x64
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Fetch zvec tags
+        run: |
+          set -euo pipefail
+          zvec="src/Native/ZVec.Native/external/zvec"
+          git -C "$zvec" fetch --tags --force origin || true
+          git -C "$zvec" fetch --deepen=200 origin || true
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build cmake
+
+      - name: Setup Android NDK
+        uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: r26d
+          link-to-sdk: true
+
+      - name: Build Android x64 native
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          set -euo pipefail
+          chmod +x build/ci/build-android.sh build/ci/deploy-native.sh
+          ./build/ci/build-android.sh x86_64
+
+      - name: Validate Android x64 ELF
+        run: |
+          set -euo pipefail
+          python build/ci/zvec-prebuilt-tool.py validate \
+            --rid android-x64 \
+            --file src/Core/ZVec.NET/runtimes/android-x64/native/libzvec_c_api.so \
+            --expect-format elf \
+            --expect-machine x64
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zvec-native-android-x64
+          path: src/Core/ZVec.NET/runtimes/android-x64/native/*
+          if-no-files-found: error
+          retention-days: 14

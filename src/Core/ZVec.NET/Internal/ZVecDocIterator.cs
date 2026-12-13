@@ -34,48 +34,27 @@ public sealed class ZVecDocIterator : IEnumerable<ZVecDoc>, IEnumerator<ZVecDoc>
         ArgumentNullException.ThrowIfNull(options);
 
         nint optionsHandle = IntPtr.Zero;
-        nint[]? fieldPtrs = null;
-        GCHandle[]? fieldHandles = null;
 
         try
         {
-            if (options.OutputFields is { Count: > 0 })
+            // Native defaults (no options handle) are "all fields" + include vectors. Only build an
+            // options handle when a projection or includeVector:false must be expressed.
+            if (options.OutputFields is not null || !options.IncludeVector)
             {
                 optionsHandle = NativeMethods.zvec_iterator_options_create();
                 if (optionsHandle == IntPtr.Zero)
                     throw new InvalidOperationException(ZVecDefaults.Errors.NativeIteratorOptionsCreateFailed);
 
-                fieldPtrs = new nint[options.OutputFields.Count];
-                fieldHandles = new GCHandle[options.OutputFields.Count];
-                for (int i = 0; i < options.OutputFields.Count; i++)
+                if (options.OutputFields is { } outputFields)
                 {
-                    byte[] bytes = System.Text.Encoding.UTF8.GetBytes(options.OutputFields[i] + "\0");
-                    fieldHandles[i] = GCHandle.Alloc(bytes, GCHandleType.Pinned);
-                    fieldPtrs[i] = fieldHandles[i].AddrOfPinnedObject();
-                }
-
-                fixed (nint* p = fieldPtrs)
-                {
+                    // null = all fields (handled above); [] = non-null + count 0 (IDs/scores only).
+                    using var fieldArray = new NativeUtf8StringArray(outputFields);
                     ZVecError.ThrowIfFailed(
                         (ZVecErrorCode)NativeMethods.zvec_iterator_options_set_output_fields(
-                            optionsHandle, (nint)p, (nuint)options.OutputFields.Count),
+                            optionsHandle, fieldArray.Pointer, fieldArray.Count),
                         nameof(NativeMethods.zvec_iterator_options_set_output_fields));
                 }
-            }
-            else if (options.OutputFields is { Count: 0 })
-            {
-                optionsHandle = NativeMethods.zvec_iterator_options_create();
-                if (optionsHandle == IntPtr.Zero)
-                    throw new InvalidOperationException(ZVecDefaults.Errors.NativeIteratorOptionsCreateFailed);
 
-                ZVecError.ThrowIfFailed(
-                    (ZVecErrorCode)NativeMethods.zvec_iterator_options_set_output_fields(
-                        optionsHandle, IntPtr.Zero, 0),
-                    nameof(NativeMethods.zvec_iterator_options_set_output_fields));
-            }
-
-            if (optionsHandle != IntPtr.Zero)
-            {
                 ZVecError.ThrowIfFailed(
                     (ZVecErrorCode)NativeMethods.zvec_iterator_options_set_include_vector(
                         optionsHandle, options.IncludeVector),
@@ -97,15 +76,6 @@ public sealed class ZVecDocIterator : IEnumerable<ZVecDoc>, IEnumerator<ZVecDoc>
         {
             if (optionsHandle != IntPtr.Zero)
                 NativeMethods.zvec_iterator_options_destroy(optionsHandle);
-
-            if (fieldHandles is not null)
-            {
-                foreach (var h in fieldHandles)
-                {
-                    if (h.IsAllocated)
-                        h.Free();
-                }
-            }
         }
     }
 

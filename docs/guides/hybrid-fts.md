@@ -1,6 +1,6 @@
 # Hybrid search and FTS
 
-Prefer `includeVector: false` when you do not need result embeddings (lower latency and GC alloc). Default remains `true` for backward compatibility.
+Prefer `includeVector: false` when you do not need result embeddings (lower latency and GC alloc). Single `Query`, `QueryGroupBy`, and `DocIterator` default to `true`; multi-query defaults to `false` (native parity — mixed vector+FTS result batches cannot carry dense vectors).
 
 ## Single vector
 
@@ -82,7 +82,6 @@ var hits = col.Query(
 ```
 
 ## Filter builder (dynamic)
-
 ```csharp
 var filter = ZVecFilterBuilder.Create()
     .Where("publish_year", ZVecCompareOp.Gt, 2020)
@@ -92,9 +91,45 @@ var filter = ZVecFilterBuilder.Create()
     .Build();
 ```
 
+## Code-identifier filter (zvec 0.9.0)
+
+`ZVecFtsTokenFilter.Code` maps to the native `"code"` filter and splits identifiers:
+`camelCase`, acronyms, and `snake_case` (`getHTTP_response` → `gethttpresponse`, `get`, `http`,
+`response`).
+
+```csharp
+var fts = new ZVecFtsIndexParam
+{
+    Tokenizer = ZVecFtsTokenizer.Standard,
+    // "code" MUST come before "lowercase".
+    Filters = [ZVecFtsTokenFilter.Code, ZVecFtsTokenFilter.Lowercase]
+};
+```
+
+Phrase queries (quoted phrases in `QueryString`) against a `code`-filtered field are rejected by
+native with `InvalidArgument` (`ZVecException`); use `MatchString` terms instead.
+
 ## Group-by
 
-`QueryGroupBy` / `QueryGroupByAsync` remain **not executable** (`NotSupportedException`). Python uses pybind11 → C++; the official C API has no `zvec_collection_group_by_query`. Details: [Native API coverage](../reference/native-api-coverage.md).
+`QueryGroupBy` / `QueryGroupByAsync` execute through `zvec_collection_group_by_query`
+(zvec 0.9.0):
+
+```csharp
+var groups = col.QueryGroupBy(new ZVecGroupByQuery
+{
+    Query = new ZVecQuery { FieldName = "vec", Vector = queryVec },
+    GroupByField = "category",
+    GroupSize = 3,
+    Topk = 10,
+    OutputFields = ["title"], // null = all fields; [] throws (C API maps count 0 to all)
+    IncludeVector = false
+});
+```
+
+`ZVecGroupResult.GroupByValue` is the native string form of the grouping key (numeric/boolean keys
+are stringified). Typed collections expose `QueryGroupBy` returning `ZVecGroupResult<T>` with
+`Hits`. Native frees each group's documents through a single `zvec_group_results_free`; the SDK
+copies documents before freeing. Details: [Native API coverage](../reference/native-api-coverage.md).
 
 ## Theory / product docs
 

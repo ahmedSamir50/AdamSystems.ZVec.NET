@@ -5,7 +5,7 @@
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![.NET](https://img.shields.io/badge/.NET-8%20%7C%209%20%7C%2010-512bd4.svg)](https://dotnet.microsoft.com/)
 
-> **Beta** — `1.0.0-beta.6+zvec.0.7.0`. Native AOT compatible. APIs may still evolve. PackageId **`ZVec.NET`** on nuget.org (tag `v1.0.0-beta.6`). Distinct from the unrelated NuGet package named [`Zvec`](https://www.nuget.org/packages/Zvec).
+> **Release candidate 1** — `1.0.0-rc1` (native pin ZVec `0.9.0`). Native AOT compatible. PackageId **`ZVec.NET`** on nuget.org (tag `v1.0.0-rc1`). This release candidate supersedes the `1.0.0-beta.x` train; stable `1.0.0` is reserved for upstream ZVec `1.0.0`. See [Migrating from `1.0.0-beta.x`](#migrating-from-100-betax). Distinct from the unrelated NuGet package named [`Zvec`](https://www.nuget.org/packages/Zvec).
 
 **Production .NET SDK for [Alibaba ZVec](https://github.com/alibaba/zvec)** — DI, typed ODM, async, SafeHandles, full indexes/FTS, and mobile RIDs. Not a thin P/Invoke wrapper.
 
@@ -41,7 +41,7 @@
 | **Sync + Async APIs** | Lowest-latency sync for batch jobs; async `ValueTask` for ASP.NET Core (cooperative cancel; no thread-pool offload today) |
 | **Pin-based vector pipelines** | `ReadOnlyMemory<float>` on hot paths — no intermediate `float[]` copies on the query pin path |
 | **Safe native lifecycle** | Collection handles owned by `SafeZvecHandle` (close-only); `Dispose` closes, `Destroy` deletes then closes; `Shutdown` disposes all tracked open collections before `zvec_shutdown` |
-| **Cross-platform natives** | Single NuGet `ZVec.NET` with `runtimes/{rid}/native/` for **win-x64**, **linux-x64**, **osx-arm64**, **android-arm64/x64** in beta |
+| **Cross-platform natives** | Single NuGet `ZVec.NET` with `runtimes/{rid}/native/` for **12 RIDs** — Windows x64/ARM64, Linux glibc+musl x64/ARM64, macOS x64/ARM64, Android ARM64/source-built x64, iOS device/simulator ARM64 |
 | **Native AOT ready** | `<IsAotCompatible>true</IsAotCompatible>` — publish AOT without IL warnings; consumer POCOs need no annotations |
 | **Full ZVec DB coverage** | HNSW, Flat, IVF, HNSW-RaBitQ, DiskANN, Vamana, Invert, FTS indexes; hybrid search; schema evolution; in-DB RRF/Weighted rerankers |
 | **Idiomatic C#** | .NET naming guidelines, `ValueTask`, `CancellationToken`, fluent builders |
@@ -55,7 +55,7 @@ Both wrap Alibaba ZVec. Prefer **`ZVec.NET`** for ASP.NET / MAUI / app code; the
 | Surface | Sync P/Invoke helpers | DI + typed ODM + sync/async |
 | Vectors | `float[]` | `ReadOnlyMemory<float>` pin path |
 | Indexes | HNSW / IVF / Flat / Invert | + RaBitQ, DiskANN, Vamana, FTS |
-| Platforms | Desktop + Android + iOS HARD RIDs; Catalyst in Pack (soft CI); net8 / net9 / net10 |
+| Platforms | Desktop + Android + iOS | **12 RIDs** (desktop + Android + iOS; `net8` / `net9` / `net10`) |
 | Lifecycle | Dispose each document | SafeHandle collections; factory shutdown |
 
 Install this SDK as **`ZVec.NET`** — not `Zvec`.
@@ -78,48 +78,34 @@ Install this SDK as **`ZVec.NET`** — not `Zvec`.
 
 Managed TFMs are `net8.0` / `net9.0` / `net10.0` (samples need .NET 10). Natives ship under `runtimes/{rid}/native/`.
 
-**Why some RIDs are missing:** not unfinished C# P/Invoke — **building Alibaba zvec’s bundled C++ third parties** (mainly Apache Arrow and FastPFOR/SIMDe, plus host `protoc` on some mobile/cross paths, and on Apple Lz4/Arrow/RocksDB macabi). Desktop ARM/Intel optional paths use **native GHA runners** (`ubuntu-24.04-arm`, `macos-15-intel`). ZVec.NET applies [CI-only patches](https://github.com/ahmedSamir50/AdamSystems.ZVec.NET/tree/main/build/ci/patches) (not pushed to alibaba/zvec). A RID is pack-required when CI is hard-green **and** Pack always places the binary under `runtimes/{rid}/native/`. Engineering detail: [build/ci/README.md](https://github.com/ahmedSamir50/AdamSystems.ZVec.NET/blob/main/build/ci/README.md#rid-ship-gate).
+This release ships **12 RIDs**: **11 prebuilt** upstream ZVec `v0.9.0` SDK archives, hash-pinned in [`build/ci/zvec-prebuilt.json`](https://github.com/ahmedSamir50/AdamSystems.ZVec.NET/blob/main/build/ci/zvec-prebuilt.json), plus a **source-built `android-x64`** (NDK r26d, API 34) because upstream publishes no x86_64 Android archive. Engineering detail: [build/ci/README.md](https://github.com/ahmedSamir50/AdamSystems.ZVec.NET/blob/main/build/ci/README.md#rid-ship-gate).
 
-#### Supported in `1.0.0-beta.3.1`
+| RID | Native file | Source | Status |
+|-----|-------------|--------|--------|
+| `win-x64` | `zvec_c_api.dll` | Upstream prebuilt | Ship |
+| `win-arm64` | `zvec_c_api.dll` | Upstream prebuilt | Ship (**new in `1.0.0-rc1`**) |
+| `linux-x64` | `libzvec_c_api.so` | Upstream prebuilt | Ship |
+| `linux-arm64` | `libzvec_c_api.so` | Upstream prebuilt | Ship |
+| `linux-musl-x64` | `libzvec_c_api.so` | Upstream prebuilt | Ship (**new in `1.0.0-rc1`**) |
+| `linux-musl-arm64` | `libzvec_c_api.so` | Upstream prebuilt | Ship (**new in `1.0.0-rc1`**) |
+| `osx-x64` | `libzvec_c_api.dylib` | Upstream prebuilt | Ship |
+| `osx-arm64` | `libzvec_c_api.dylib` | Upstream prebuilt | Ship |
+| `android-arm64` | `libzvec_c_api.so` | Upstream prebuilt | Ship |
+| `android-x64` | `libzvec_c_api.so` | **Source-built** (NDK r26d, API 34) | Ship (x86_64 emulators) |
+| `ios-arm64` | `libzvec_c_api.dylib` | Upstream prebuilt | Ship |
+| `iossimulator-arm64` | `libzvec_c_api.dylib` | Upstream prebuilt | Ship |
 
-| RID | Native file | Status |
-|-----|-------------|--------|
-| `win-x64` | `zvec_c_api.dll` | Pack-required |
-| `linux-x64` | `libzvec_c_api.so` | Pack-required |
-| `osx-arm64` | `libzvec_c_api.dylib` | Pack-required |
-| `android-arm64`, `android-x64` | `libzvec_c_api.so` | Intended ship RID (NDK CI soft-fail at the time) |
-
-Shipped before the Linux teardown ownership fix ([alibaba/zvec#619](https://github.com/alibaba/zvec/issues/619) binding side).
-
-#### Supported in `1.0.0-beta.4` (pack-required; same set since beta.3.2)
-
-| RID | Native file | Status |
-|-----|-------------|--------|
-| `win-x64` | `zvec_c_api.dll` | Desktop HARD |
-| `linux-x64` | `libzvec_c_api.so` | Desktop HARD |
-| `linux-arm64` | `libzvec_c_api.so` | Desktop HARD (`ubuntu-24.04-arm`) |
-| `osx-arm64` | `libzvec_c_api.dylib` | Desktop HARD |
-| `osx-x64` | `libzvec_c_api.dylib` | Desktop HARD (`macos-15-intel`) |
-| `android-arm64`, `android-x64` | `libzvec_c_api.so` | Mobile HARD |
-| `ios-arm64`, `iossimulator-arm64` | `libzvec_c_api.dylib` | Mobile HARD |
-
-**Included in Pack from beta.3.2** ([run 30311588652](https://github.com/ahmedSamir50/AdamSystems.ZVec.NET/actions/runs/30311588652)); CI remains **soft** until a later release promotes it to pack-required HARD: `maccatalyst-arm64` — Mac Catalyst / MAUI (`macabi`).
-
-#### Not yet shipped — cause and unblock
-
-| RID | Native file | Real reason | Unblock when |
-|-----|-------------|-------------|--------------|
-| `win-arm64` | `zvec_c_api.dll` | MSVC: `ailego` CMake `if(MSVC) return()` skips `zvec_ailego` while shared still required ([alibaba/zvec#622](https://github.com/alibaba/zvec/issues/622)). FastPFOR SIMDe / Arrow PCG CI patches may still be needed afterward. | Optional CI hard-green + always in nupkg |
+**Dropped in `1.0.0-rc1`:** `maccatalyst-arm64` — upstream `v0.9.0` publishes no Mac Catalyst archive. This is the only consumer-breaking RID change; MAUI apps targeting Mac Catalyst must stay on the `1.0.0-beta.x` train or ship their own native binary.
 
 #### Never supported / feature limits (not a RID packaging issue)
 
 | Item | Why |
 |------|-----|
 | **Blazor WebAssembly** | No native `zvec_c_api` RID |
-| **HNSW-RaBitQ on ARM** | Upstream ISA (x86_64 + AVX2 only); SDK throws `PlatformNotSupportedException` before native call — see [Index Types](#index-types) |
-| **DiskANN on non-Linux** | Upstream Linux-only (libaio optional via dlopen); same SDK gate — see [Index Types](#index-types) |
+| **HNSW-RaBitQ on Windows ARM64 / Android-iOS x64 / 32-bit** | Upstream builds RaBitQ for Windows x64, Linux/macOS x64+ARM64, and Android/iOS ARM64; stub libraries elsewhere. SDK throws `PlatformNotSupportedException` before native call — see [Index Types](#index-types) |
+| **DiskANN on 32-bit** | DiskANN requires a 64-bit Windows/Linux/macOS/Android/iOS process; libaio/io_uring are optional (pread fallback). Same SDK gate — see [Index Types](#index-types) |
 
-Package size grows with each RID. There is **no** fixed 50 MB gate — see pack workflow / release notes for measured size.
+Package size grows with each RID. Pack enforces a **250 MiB** package cap; the local 11-RID package measured **147.63 MiB** (the remote 12-RID package with source-built `android-x64` is asserted by Pack CI).
 
 ---
 
@@ -128,10 +114,30 @@ Package size grows with each RID. There is **no** fixed 50 MB gate — see pack 
 ### Install
 
 ```bash
-dotnet add package ZVec.NET --version 1.0.0-beta.6
+dotnet add package ZVec.NET --version 1.0.0-rc1
 ```
 
-Version scheme: `1.0.0-beta.6+zvec.0.7.0` (SDK SemVer + pinned native). TFMs are `lib/net8.0` … `lib/net10.0` — **not** encoded in the version string. Local tests Skip if the native for your RID is missing; Pack CI requires pack-required RID natives. Managed CI / `simulate-pack` run tests on **net8.0** only (LTS floor); the package still ships net8/net9/net10.
+Version scheme: plain SemVer `1.0.0-rc1`; the native pin (`zvec 0.9.0`) is in the release notes, **not** appended as `+metadata` (that triggers NuGet.org’s SemVer 2.0 warning). TFMs are `lib/net8.0` … `lib/net10.0` — **not** encoded in the version string. Local tests Skip if the native for your RID is missing; Pack CI requires pack-required RID natives. Managed CI / `simulate-pack` run tests on **net8.0** only (LTS floor); the package still ships net8/net9/net10.
+
+#### Migrating from `1.0.0-beta.x`
+
+`1.0.0-rc1` is **release candidate 1** and the successor to the `1.0.0-beta.x` train; it wraps upstream ZVec `0.9.0` (native pin recorded in release notes). SemVer orders `1.0.0-rc1` **above** every `1.0.0-beta.*`, so this is an upgrade, not a downgrade:
+
+```bash
+dotnet add package ZVec.NET --version 1.0.0-rc1
+# while the RC is prerelease, `--prerelease` also resolves 1.0.0-rc1
+```
+
+After publication, all seven `1.0.0-beta.*` versions are deprecated on nuget.org and point to `1.0.0-rc1`:
+
+`1.0.0-beta.2`, `1.0.0-beta.3`, `1.0.0-beta.3.1`, `1.0.0-beta.3.2`, `1.0.0-beta.4`, `1.0.0-beta.5`, `1.0.0-beta.6`
+
+Upgrade notes:
+
+- **Defaults changed:** IVF builds now use `Nlist=1024`, `NIters=10`, `Nprobe=10` (was `256`/`0`/`8`); Invert `EnableRangeOptimization=true`; Vamana `TwoPassBuild=true`; PQ defaults `8/8/false/false/5/4`. HNSW/HNSW-RaBitQ intentionally stay `M=16, EfConstruction=200`.
+- **Interfaces:** `QueryGroupBy`/`QueryGroupByAsync` now return `ZVecGroupResult`/`ZVecGroupResult<T>` instead of `ZVecDoc` (source and binary break — recompile consumers). Additive members (`Flush`, `GetIoBackendInfo`, projection `Fetch`/`Query` overloads) ship throwing default interface implementations so custom 0.8.x source implementations still compile.
+- **RIDs:** `maccatalyst-arm64` is dropped; `win-arm64`, `linux-musl-x64`, `linux-musl-arm64` are added; `android-x64` remains source-built.
+- Full detail: [CHANGELOG.md](CHANGELOG.md).
 
 ### Two APIs
 
@@ -418,15 +424,41 @@ ZVec.NET is built for thread-safe use against the native engine:
 | **HNSW** | General-purpose ANN | `ZVecHnswIndexParam` | All supported RIDs |
 | **Flat** | Exact search (small datasets) | `ZVecFlatIndexParam` | All supported RIDs |
 | **IVF** | Clustered ANN | `ZVecIvfIndexParam` | All supported RIDs |
-| **HNSW-RaBitQ** | Quantized HNSW | `ZVecHnswRabitqIndexParam` | **x86_64 with AVX2 or higher only** — not available on ARM. SDK throws `PlatformNotSupportedException` on Arm/Arm64. |
-| **DiskANN** | Disk-based ANN | `ZVecDiskAnnIndexParam` | **Linux only**; libaio optional (async I/O via dlopen, else synchronous pread). SDK throws `PlatformNotSupportedException` on non-Linux. |
+| **HNSW-RaBitQ** | Quantized HNSW | `ZVecHnswRabitqIndexParam` | Windows x64, Linux/macOS x64+ARM64, Android/iOS ARM64. **C API gap:** HNSW-RaBitQ index params are not constructible via `zvec_index_params_create` in `v0.9.0`, so the SDK still throws `NotSupportedException` for this type. |
+| **DiskANN** | Disk-based ANN | `ZVecDiskAnnIndexParam` | Every 64-bit Windows/Linux/macOS/Android/iOS target (x64 or ARM64). libaio/io_uring optional; pread fallback. SDK throws `PlatformNotSupportedException` on 32-bit. |
 | **Vamana** | Graph-based ANN | `ZVecVamanaIndexParam` | All supported RIDs |
 | **Invert** | Scalar field index | `ZVecInvertIndexParam` | All supported RIDs |
 | **FTS** | Full-text search | `ZVecFtsIndexParam` | All supported RIDs |
 
+#### `1.0.0-rc1` API additions
+
+| Area | Surface / note |
+|------|----------------|
+| **Grouped search** | `QueryGroupBy` / `QueryGroupByAsync` → `IReadOnlyList<ZVecGroupResult>`; typed `ZVecGroupResult<T>`. `GroupByValue` is native's string form of the grouping key. |
+| **IVF PQ4/PQ8 + FastScan + OPQ** | `ZVecQuantizeType.Pq`, `ZVecPqQuantizerParams`, `ZVecIvfIndexParam.PqParams`. **IVF-only** in 0.9.0 (HNSW-PQ has no C API constructor); `NumBits=4` requires `dimension % NumChunk == 0`. |
+| **Uniform UINT4/7/8** | `ZVecQuantizeType.UniformUint4/7/8`; L2 metric only. |
+| **Collection flush** | `Flush()` / `FlushAsync()` on DDL and typed interfaces; durable before a read-only reopen. |
+| **Projection** | `OutputFields` on Query/GroupBy/Fetch/MultiQuery/DocIterator plus `Fetch` overloads. `null` = all fields; `[]` = IDs+scores only on MultiQuery/DocIterator, throws on single Query/GroupBy/Fetch. |
+| **I/O diagnostics** | `IZvecFactory.GetIoBackendInfo()` → `Pread`, `Libaio`, `IoUring`, `WindowsOverlapped`. |
+| **Segment sizing** | `max_doc_count_per_segment` in `[1000, int.MaxValue]`, default `10_000_000`. |
+
+#### Defaults in ZVec `0.9.0`
+
+Aligned with upstream `constants.h`, except one intentional divergence:
+
+| Area | Default |
+|------|---------|
+| **IVF** | `Nlist=1024`, `NIters=10`, `Nprobe=10`, `UseSoar=false` |
+| **Invert** | `EnableRangeOptimization=true` (cached scalar range bitmaps) |
+| **Vamana** | `TwoPassBuild=true` |
+| **PQ (IVF only)** | `NumChunk=8`, `NumBits=8`, `EnableRotate=false`, `FastScan=false`, `OpqIter=5`, `OpqPqIter=4` |
+| **HNSW / HNSW-RaBitQ (intentional divergence)** | `M=16`, `EfConstruction=200` vs upstream `50`/`500` — lighter memory/build footprint for embedded and edge hosts. Query `EfSearch=300` matches upstream. Set `M`/`EfConstruction` explicitly for upstream-equivalent builds. |
+
+`ZVecIvfIndexParam.Nlist` is canonical; `CentroidsNum` is an obsolete alias forwarding to the same backing field.
+
 ### Query Modes
 
-Prefer `includeVector: false` when you do not need result embeddings (lower latency and GC alloc). Default remains `true` for backward compatibility.
+Prefer `includeVector: false` when you do not need result embeddings (lower latency and GC alloc). Single `Query`, `QueryGroupBy`, and `DocIterator` default to `true`; multi-query defaults to `false` (native parity — mixed vector+FTS batches cannot carry dense vectors).
 
 **Single vector**
 
@@ -513,7 +545,24 @@ var hits = col.Query(
 
 **Query-by-id** — set `ZVecQuery.DocumentId` to load that document’s embedding (extra managed `Fetch`), then search. Result docs already include IDs from native.
 
-**Group-by** — `QueryGroupBy` / `QueryGroupByAsync` remain **not executable** (`[Obsolete]`; throw `NotSupportedException`). Python’s `group_by_query` works through **pybind11 → C++** `Collection::GroupByQuery` (not `c_api.h`). The C API has `zvec_group_by_vector_query_*` builders (bound internally) but no `zvec_collection_group_by_query` next to `zvec_collection_query` / `zvec_collection_multi_query`.
+**Group-by** — `QueryGroupBy` / `QueryGroupByAsync` execute `zvec_collection_group_by_query` and return `ZVecGroupResult` (or `ZVecGroupResult<T>` on typed collections):
+
+```csharp
+var groups = col.QueryGroupBy(new ZVecGroupByQuery
+{
+    GroupByField = "category",
+    GroupSize = 2,
+    Topk = 10,
+    OutputFields = ["title"], // null = all scalar fields; [] throws
+    IncludeVector = false,
+    Query = new ZVecQuery { FieldName = "embedding", Vector = vec }
+});
+
+foreach (var group in groups)
+    Console.WriteLine($"{group.GroupByValue}: {group.Docs.Count} docs");
+```
+
+`GroupByValue` is native's string form of the grouping key (numeric/boolean keys are stringified).
 
 ### CRUD (typed)
 
@@ -594,6 +643,8 @@ Prerequisites (LM Studio, natives, datasets): [samples/README.md](https://github
 
 Workload for primary numbers: **768-dim Flat**, `win-x64`, native ZVec `v0.6.0`, .NET 8.0.29, Intel Core i7-8850H, BenchmarkDotNet **medium** job (2026-07-28, clean re-run). Query/memory benches seed **10_000** docs; insert batch size **1000**. Primary latency / alloc benches use **`includeVector: false`**.
 
+> **Provenance:** these primary numbers are the last clean **medium**-job run on that older native/machine and are intentionally **kept unchanged** for `1.0.0-rc1`; a quiet full `0.9.0` re-run was not possible on the release laptop. `testing/ZVec.NET.Benchmarks/V090_BENCHMARK_RESULTS.md` holds **provisional short-run** `0.9.0` data (loaded machine, not publishable and not copied here).
+
 Official engine scale (VectorDBBench, Cohere 1M/10M): [zvec.org benchmarks](https://zvec.org/en/docs/db/benchmarks/) — not apples-to-apples with the 10k Flat binding suite.
 
 ### Binding suite: .NET vs Python vs Node.js (same machine, 10k Flat)
@@ -641,13 +692,12 @@ Job names are lowercase (`medium` / `short`). Classes: `QueryThroughputBench`, `
 | Symptom | Likely cause / fix |
 |---------|-------------------|
 | `DllNotFoundException` / native load failure | Host RID not in the nupkg, or local `runtimes/{rid}/native/` is empty. Check [supported vs not-yet RIDs](#native-rids-nuget-runtimes). Use a shipped RID, or build/deploy natives (see [CONTRIBUTING.md](https://github.com/ahmedSamir50/AdamSystems.ZVec.NET/blob/main/CONTRIBUTING.md)). |
-| `ZVecAbiMismatchException` | Native ABI below floor or major mismatch. Use a package whose `+zvec.*` pin matches the shipped `zvec_c_api`. |
+| `ZVecAbiMismatchException` | Native ABI below floor or major mismatch. Use the package whose release notes pin the matching `zvec_c_api` version. |
 | Create fails: path already exists | Use `factory.Open` / `OpenMode = OpenOnly`, or `factory.OpenOrCreate` / default DI `OpenOrCreate`. |
-| Linux process exit 139 on stop | Fixed in **`1.0.0-beta.3.2`**: was often log-config double-free after ownership transfer ([#619](https://github.com/alibaba/zvec/issues/619)); SDK no longer destroys log config after `zvec_config_data_set_log_config`. Upgrade to ≥3.2 (or ≥beta.4); ensure factory `Shutdown` / DI host stop. Do not try/catch SIGSEGV. |
-| `PlatformNotSupportedException` (RaBitQ) | HNSW-RaBitQ needs x86_64 + AVX2; not available on Arm/Arm64 ([feature limits](#never-supported--feature-limits-not-a-rid-packaging-issue)). |
-| `PlatformNotSupportedException` (DiskANN) | DiskANN is Linux-only (libaio optional) ([feature limits](#never-supported--feature-limits-not-a-rid-packaging-issue)). |
-
-| IL2070/IL2091 warnings during AOT publish | Fixed in **`1.0.0-beta.5`** — SDK now uses `[DynamicallyAccessedMembers]`. Upgrade package. Consumer POCOs need no annotations. |
+| Linux process exit 139 on stop | Fixed (log-config double-free after ownership transfer, [#619](https://github.com/alibaba/zvec/issues/619)); `1.0.0-rc1` includes the fix and the SDK no longer destroys log config after `zvec_config_data_set_log_config`. Ensure factory `Shutdown` / DI host stop. Do not try/catch SIGSEGV. |
+| `PlatformNotSupportedException` (RaBitQ) | RaBitQ is built for Windows x64, Linux/macOS x64+ARM64, and Android/iOS ARM64; stub elsewhere ([feature limits](#never-supported--feature-limits-not-a-rid-packaging-issue)). |
+| `PlatformNotSupportedException` (DiskANN) | DiskANN requires a 64-bit Windows/Linux/macOS/Android/iOS process ([feature limits](#never-supported--feature-limits-not-a-rid-packaging-issue)). |
+| IL2070/IL2091/IL3050 warnings during AOT publish | `1.0.0-rc1` is AOT-clean: `net10.0`/`win-x64` `PublishAot=true` publishes with **0** such warnings. Warnings from your own code mean missing `[DynamicallyAccessedMembers]` annotations; consumer POCOs need none for typed ODM. |
 | Expression filter throws | Method calls / unsupported shapes — use `ZVecFilterBuilder` or `products.Untyped`. |
 | Empty scalars after Open | Schema should load from on-disk metadata; if an old broken folder remains, delete the collection path once and recreate. |
 | Samples won’t run | Need .NET 10 SDK + local native for your RID; see [samples/README.md](https://github.com/ahmedSamir50/AdamSystems.ZVec.NET/blob/main/samples/README.md). |
@@ -658,14 +708,16 @@ Job names are lowercase (`medium` / `short`). Classes: `QueryThroughputBench`, `
 
 | What | Format | Example |
 |------|--------|---------|
-| **SDK version** | SemVer | `1.0.0-beta.6` |
-| **ZVec native pin** | Build metadata after `+` | `+zvec.0.7.0` |
+| **SDK version** | SemVer | `1.0.0-rc1` |
+| **ZVec native pin** | Release notes / README | `zvec 0.9.0` |
 | **.NET target** | TFM + `lib/` folder | `net8.0` (LTS) |
-| **ABI floor** | `ZVecNativeAbi` | Minimum `0.7.0`, same major |
-| **Git tag** | `v` + SemVer (no `+`) | `v1.0.0-beta.6` |
-| **Git branch (train)** | `release/1.0` | Long-lived 1.0.x line |
+| **ABI floor** | `ZVecNativeAbi` | Minimum `0.9.0`, same major |
+| **Git tag** | `v` + SemVer | `v1.0.0-rc1` |
+| **Git branch (train)** | `release/1.0` | 1.0.x line |
 
-NuGet version example: `1.0.0-beta.6+zvec.0.7.0`. Do **not** put TFM or branch names into the version string. There is **no** branch named `release/1.0.0-beta.6+zvec.0.7.0`.
+NuGet version example: `1.0.0-rc1`. No `+build` metadata: it triggers NuGet.org’s SemVer 2.0 warning. Do **not** put TFM or branch names into the version string. There is **no** branch named `release/1.0.0-rc1`.
+
+**Version policy:** this release is `1.0.0-rc1`; plain `1.0.0` / tag `v1.0.0` is reserved for upstream ZVec `1.0.0`. After that, SDK versions track upstream **major.minor** (`1.1.0`, `1.2.0`, …); SDK-only fixes use **patch** numbers (`1.1.1`, `1.1.2`, …). No `+zvec` metadata. See [Migrating from `1.0.0-beta.x`](#migrating-from-100-betax).
 
 At startup the ABI gate requires:
 1. `zvec_check_version(MinimumMajor, MinimumMinor, MinimumPatch)` (native ≥ minimum), **and**

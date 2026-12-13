@@ -24,12 +24,12 @@ python -m mkdocs serve
 Maintainer-only (versioned publish locally):
 
 ```powershell
-python -m mike deploy --update-aliases 1.0.0-beta.4 latest
+python -m mike deploy --update-aliases 1.0.0-rc1 latest
 python -m mike set-default latest
 python -m mike serve
 ```
 
-Do **not** include `+zvec.*` in the mike version id. Tag `v1.0.0-beta.4` → version `1.0.0-beta.4`.
+Do **not** include `+zvec.*` in the mike version id. Tag `v1.0.0-rc1` → version `1.0.0-rc1`.
 
 ## GitHub Pages (mike / gh-pages)
 
@@ -48,10 +48,10 @@ This is a **project** Pages site (`/AdamSystems.ZVec.NET/`). It does not replace
 
 ### First publish after wiki lands
 
-From CI (`workflow_dispatch` with version `1.0.0-beta.4` and `update_latest=true`) or locally with push access:
+From CI (`workflow_dispatch` with version `1.0.0-rc1` and `update_latest=true`) or locally with push access:
 
 ```powershell
-python -m mike deploy --push --update-aliases 1.0.0-beta.4 latest
+python -m mike deploy --push --update-aliases 1.0.0-rc1 latest
 python -m mike set-default --push latest
 ```
 

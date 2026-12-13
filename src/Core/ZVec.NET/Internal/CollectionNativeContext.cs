@@ -169,6 +169,27 @@ internal sealed class CollectionNativeContext
         return list;
     }
 
+    /// <summary>
+    /// Copies documents out of a native array <b>without</b> freeing them.
+    /// </summary>
+    /// <remarks>
+    /// Required for grouped results: <c>zvec_group_results_free</c> frees every group's <c>docs</c>
+    /// array via <c>zvec_docs_free</c>, so the managed side must never free per group. Always call
+    /// this helper (never <see cref="UnmarshalDocs"/>) for <c>zvec_group_result_t</c> documents.
+    /// </remarks>
+    public unsafe IReadOnlyList<ZVecDoc> UnmarshalDocsBorrowed(nint docsPtr, nuint count, bool includeVector = true)
+    {
+        if (docsPtr == IntPtr.Zero || count == 0) return [];
+
+        var list = new List<ZVecDoc>((int)count);
+        nint* ptrs = (nint*)docsPtr;
+
+        for (int i = 0; i < (int)count; i++)
+            list.Add(NativeDocUnmarshaller.Unmarshal(ptrs[i], _fieldTypeMap, includeVector));
+
+        return list;
+    }
+
     private static Dictionary<string, ZVecDataType>? BuildFieldTypeMap(ZVecCollectionSchema? schema)
     {
         if (schema is null)

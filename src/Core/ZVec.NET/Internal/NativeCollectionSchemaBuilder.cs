@@ -19,6 +19,12 @@ internal sealed class NativeCollectionSchemaBuilder : IDisposable
 
         try
         {
+            int maxDocRc = NativeMethods.zvec_collection_schema_set_max_doc_count_per_segment(
+                _handle, (ulong)schema.MaxDocCountPerSegment);
+            ZVecError.ThrowIfFailed(
+                (ZVecErrorCode)maxDocRc,
+                nameof(NativeMethods.zvec_collection_schema_set_max_doc_count_per_segment));
+
             foreach (var field in schema.Fields)
             {
                 using var fieldBuilder = new NativeFieldSchemaBuilder(field);

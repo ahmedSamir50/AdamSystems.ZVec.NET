@@ -70,7 +70,13 @@ public sealed class ZVecTypeModel
         if (!clrType.IsClass || clrType.IsAbstract)
             throw new ArgumentException($"Type '{clrType.Name}' must be a concrete class.", nameof(clrType));
 
-        return Cache.GetOrAdd(clrType, Build);
+        if (Cache.TryGetValue(clrType, out var cached))
+            return cached;
+
+        // Build is called directly (not as a delegate) so the trimmer can follow the
+        // DynamicallyAccessedMembers annotation on the parameter without IL2111.
+        var model = Build(clrType);
+        return Cache.GetOrAdd(clrType, model);
     }
 
     /// <summary>Looks up a mapped property by CLR property name.</summary>

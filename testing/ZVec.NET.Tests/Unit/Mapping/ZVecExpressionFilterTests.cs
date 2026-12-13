@@ -49,6 +49,63 @@ public class ZVecExpressionFilterTests
         act.Should().Throw<ZVecException>().WithMessage("*Unsupported filter expression*");
     }
 
+    [Fact]
+    public void Translate_CapturedLocalVariable_IsEvaluatedWithoutDynamicCode()
+    {
+        var year = 2021;
+        var filter = ZVecExpressionFilter.Translate<Product>(p => p.Year > year);
+        filter.Should().Be("Year > 2021");
+    }
+
+    [Fact]
+    public void Translate_StaticMemberAndConvertedValue_AreEvaluatedWithoutDynamicCode()
+    {
+        Threshold.Value = 42;
+        var longValue = 7L;
+
+        var filter = ZVecExpressionFilter.Translate<Product>(
+            p => p.Year > Threshold.Value && p.Year < longValue);
+
+        filter.Should().Be("Year > 42 AND Year < 7");
+    }
+
+    [Fact]
+    public void Translate_CapturedObjectProperty_IsEvaluatedWithoutDynamicCode()
+    {
+        var config = new FilterConfig { Year = 2022 };
+
+        var filter = ZVecExpressionFilter.Translate<Product>(p => p.Year < config.Year);
+
+        filter.Should().Be("Year < 2022");
+    }
+
+    [Fact]
+    public void Translate_ConvertedNumericConstant_TruncatesLikeCSharpCast()
+    {
+        var threshold = 1.9;
+
+        var filter = ZVecExpressionFilter.Translate<Product>(p => p.Year > (int)threshold);
+
+        filter.Should().Be("Year > 1");
+    }
+
+    [Fact]
+    public void Translate_NonConstantValueExpression_Throws()
+    {
+        var act = () => ZVecExpressionFilter.Translate<Product>(p => p.Year > p.Year);
+        act.Should().Throw<ZVecException>().WithMessage("*Unsupported filter expression*");
+    }
+
+    private static class Threshold
+    {
+        public static int Value { get; set; }
+    }
+
+    private sealed class FilterConfig
+    {
+        public int Year { get; set; }
+    }
+
     private sealed class Product
     {
         public string Id { get; set; } = "";

@@ -2,7 +2,7 @@
 
 ## Intuition
 
-**DiskANN** builds a graph index designed for **SSD / disk-resident** corpora that do not fit comfortably in RAM. Search walks a proximity graph while streaming compressed or paged vector data from disk. On Linux, ZVec may use **libaio** for async I/O and falls back to synchronous `pread` when it is absent.
+**DiskANN** builds a graph index designed for **SSD / disk-resident** corpora that do not fit comfortably in RAM. Search walks a proximity graph while streaming compressed or paged vector data from disk. Windows uses overlapped I/O, Linux may use **io_uring** / **libaio** and falls back to synchronous `pread` when they are absent, and macOS uses `pread`.
 
 ## Math
 
@@ -29,7 +29,7 @@ flowchart TB
     corpus --> graphBuild
     corpus --> pq
   end
-  subgraph searchPhase ["Search on Linux"]
+  subgraph searchPhase ["Search"]
     q[Query]
     ram["Hot graph and caches"]
     ssd["SSD pages via aio or pread"]
@@ -44,10 +44,8 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-  win["Windows macOS mobile"]
-  linux[Linux RID]
-  win -->|"SDK gate"| pns[PlatformNotSupportedException]
-  linux --> native["zvec_c_api DiskANN"]
+  os["Windows / Linux / macOS / Android / iOS (64-bit)"] --> native["zvec_c_api DiskANN"]
+  x32["32-bit process"] -->|"SDK gate"| pns[PlatformNotSupportedException]
 ```
 
 ## Citations
@@ -68,8 +66,9 @@ flowchart LR
 | Quantize / rotate | `QuantizeType` Undefined; `EnableRotate` false by default |
 | Query | `ZVecDiskAnnQueryParams` |
 | Default query list size | `ZVecDefaults.Query.DiskAnnListSize` = **300** |
-| Platform | **Linux only** — non-Linux throws `PlatformNotSupportedException` before native |
-| I/O | libaio optional (`dlopen`); else synchronous `pread` |
+| Platform | 64-bit Windows/Linux/macOS/Android/iOS (x64 or ARM64); 32-bit throws `PlatformNotSupportedException` before native |
+| I/O | Windows overlapped; Linux optional `io_uring`/`libaio` else `pread`; macOS `pread` |
+| macOS read tuning | `ZVEC_DISKANN_READ_CACHE_MIB` (0–1024 MiB, default 32), `ZVEC_DISKANN_READ_WORKERS` (1–32, default 12) — see [Concepts: DiskANN](../concepts/diskann.md) |
 
 ## See also
 

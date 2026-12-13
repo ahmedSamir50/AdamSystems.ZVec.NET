@@ -2,7 +2,19 @@ name: Pack NuGet
 
 on:
   workflow_dispatch:
+    inputs:
+      soft_rids:
+        description: "Comma-separated prebuilt RIDs allowed to be missing (never android-x64)"
+        required: false
+        default: ""
+        type: string
   workflow_call:
+    inputs:
+      soft_rids:
+        description: "Comma-separated prebuilt RIDs allowed to be missing (never android-x64)"
+        type: string
+        default: ""
+        required: false
     outputs:
       nupkg-name:
         description: Artifact name for packed nupkg
@@ -11,34 +23,128 @@ on:
 permissions:
   contents: read
 
+env:
+  PACKAGE_VERSION: "1.0.0-rc1"
+  ANDROID_X64_RID: android-x64
+
 jobs:
-  natives:
-    uses: ./.github/workflows/build-native.yml
+  # 11 hash-pinned upstream prebuilts. Each fetched RID is uploaded as its own
+  # zvec-native-{rid} artifact so managed/consumer jobs can download exactly one.
+  fetch-natives:
+    name: fetch prebuilt natives
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
 
-  natives-mobile:
-    uses: ./.github/workflows/build-native-mobile.yml
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
-  # Desktop natives first so managed can download zvec-native-{rid} and run integration tests.
+      - name: Fetch + validate 11 prebuilt RIDs
+        env:
+          SOFT_RIDS: ${{ inputs.soft_rids }}
+        run: bash build/ci/fetch-prebuilt-natives.sh --rids all --soft-rids "$SOFT_RIDS"
+
+      - name: Assert fetched count = 11 - soft
+        shell: bash
+        run: |
+          set -euo pipefail
+          soft="${{ inputs.soft_rids }}"
+          soft_count=0
+          if [ -n "${soft//[[:space:]]/}" ]; then
+            IFS=',' read -r -a parts <<< "$soft"
+            for part in "${parts[@]}"; do
+              part="${part//[[:space:]]/}"
+              [ -n "$part" ] && soft_count=$((soft_count + 1))
+            done
+          fi
+          staged=0
+          for dir in src/Core/ZVec.NET/runtimes/*/native; do
+            [ -d "$dir" ] || continue
+            shopt -s nullglob
+            files=("$dir"/*)
+            [ ${#files[@]} -gt 0 ] && staged=$((staged + 1))
+          done
+          expected=$((11 - soft_count))
+          echo "staged=$staged expected=$expected soft=$soft_count"
+          test "$staged" -eq "$expected"
+
+      # One upload step per prebuilt RID: a SOFT skip is simply absent (ignore),
+      # while a non-SOFT fetch failure already failed the previous step.
+      - name: Upload win-x64
+        if: hashFiles('src/Core/ZVec.NET/runtimes/win-x64/native/*') != ''
+        uses: actions/upload-artifact@v4
+        with: { name: zvec-native-win-x64, path: src/Core/ZVec.NET/runtimes/win-x64/native/*, if-no-files-found: ignore, retention-days: 14 }
+      - name: Upload win-arm64
+        if: hashFiles('src/Core/ZVec.NET/runtimes/win-arm64/native/*') != ''
+        uses: actions/upload-artifact@v4
+        with: { name: zvec-native-win-arm64, path: src/Core/ZVec.NET/runtimes/win-arm64/native/*, if-no-files-found: ignore, retention-days: 14 }
+      - name: Upload linux-x64
+        if: hashFiles('src/Core/ZVec.NET/runtimes/linux-x64/native/*') != ''
+        uses: actions/upload-artifact@v4
+        with: { name: zvec-native-linux-x64, path: src/Core/ZVec.NET/runtimes/linux-x64/native/*, if-no-files-found: ignore, retention-days: 14 }
+      - name: Upload linux-arm64
+        if: hashFiles('src/Core/ZVec.NET/runtimes/linux-arm64/native/*') != ''
+        uses: actions/upload-artifact@v4
+        with: { name: zvec-native-linux-arm64, path: src/Core/ZVec.NET/runtimes/linux-arm64/native/*, if-no-files-found: ignore, retention-days: 14 }
+      - name: Upload linux-musl-x64
+        if: hashFiles('src/Core/ZVec.NET/runtimes/linux-musl-x64/native/*') != ''
+        uses: actions/upload-artifact@v4
+        with: { name: zvec-native-linux-musl-x64, path: src/Core/ZVec.NET/runtimes/linux-musl-x64/native/*, if-no-files-found: ignore, retention-days: 14 }
+      - name: Upload linux-musl-arm64
+        if: hashFiles('src/Core/ZVec.NET/runtimes/linux-musl-arm64/native/*') != ''
+        uses: actions/upload-artifact@v4
+        with: { name: zvec-native-linux-musl-arm64, path: src/Core/ZVec.NET/runtimes/linux-musl-arm64/native/*, if-no-files-found: ignore, retention-days: 14 }
+      - name: Upload osx-x64
+        if: hashFiles('src/Core/ZVec.NET/runtimes/osx-x64/native/*') != ''
+        uses: actions/upload-artifact@v4
+        with: { name: zvec-native-osx-x64, path: src/Core/ZVec.NET/runtimes/osx-x64/native/*, if-no-files-found: ignore, retention-days: 14 }
+      - name: Upload osx-arm64
+        if: hashFiles('src/Core/ZVec.NET/runtimes/osx-arm64/native/*') != ''
+        uses: actions/upload-artifact@v4
+        with: { name: zvec-native-osx-arm64, path: src/Core/ZVec.NET/runtimes/osx-arm64/native/*, if-no-files-found: ignore, retention-days: 14 }
+      - name: Upload android-arm64
+        if: hashFiles('src/Core/ZVec.NET/runtimes/android-arm64/native/*') != ''
+        uses: actions/upload-artifact@v4
+        with: { name: zvec-native-android-arm64, path: src/Core/ZVec.NET/runtimes/android-arm64/native/*, if-no-files-found: ignore, retention-days: 14 }
+      - name: Upload ios-arm64
+        if: hashFiles('src/Core/ZVec.NET/runtimes/ios-arm64/native/*') != ''
+        uses: actions/upload-artifact@v4
+        with: { name: zvec-native-ios-arm64, path: src/Core/ZVec.NET/runtimes/ios-arm64/native/*, if-no-files-found: ignore, retention-days: 14 }
+      - name: Upload iossimulator-arm64
+        if: hashFiles('src/Core/ZVec.NET/runtimes/iossimulator-arm64/native/*') != ''
+        uses: actions/upload-artifact@v4
+        with: { name: zvec-native-iossimulator-arm64, path: src/Core/ZVec.NET/runtimes/iossimulator-arm64/native/*, if-no-files-found: ignore, retention-days: 14 }
+
+  # The one supplemental source-built RID (upstream publishes no x86_64 Android
+  # archive). HARD: it can never be listed in soft_rids.
+  natives-android-x64:
+    name: build android-x64 (NDK r26d)
+    uses: ./.github/workflows/build-native-android-x64.yml
+
+  # Real managed integration tests against the same-run desktop natives.
   managed:
-    needs: [natives]
+    needs: [fetch-natives]
     uses: ./.github/workflows/build-managed.yml
     with:
       require_native: true
 
   pack:
     name: pack ZVec.NET
-    needs: [natives, natives-mobile, managed]
-    # Require desktop + hard mobile success. Soft RIDs (win-arm64, maccatalyst) may be absent.
+    needs: [fetch-natives, natives-android-x64, managed]
     if: |
       always() &&
-      needs.managed.result == 'success' &&
-      (needs.natives.result == 'success' || needs.natives.result == 'skipped') &&
-      (needs.natives-mobile.result == 'success' || needs.natives-mobile.result == 'skipped')
+      needs.fetch-natives.result == 'success' &&
+      needs.natives-android-x64.result == 'success' &&
+      needs.managed.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          submodules: recursive
+          submodules: false
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -48,89 +154,41 @@ jobs:
             9.0.x
             10.0.x
 
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Download all native artifacts
         uses: actions/download-artifact@v4
-        continue-on-error: true
         with:
           pattern: zvec-native-*
           path: _native_artifacts
           merge-multiple: false
 
-      - name: Assemble runtimes/ + assert HARD RIDs
-        shell: bash
+      - name: Clean runtimes + assemble 12 RIDs (skip SOFT, assert HARD)
+        run: |
+          bash build/ci/assemble-pack-runtimes.sh \
+            --artifacts _native_artifacts \
+            --soft-rids "${{ inputs.soft_rids }}"
+
+      - name: Pack nupkg + snupkg
         run: |
           set -euo pipefail
-          shopt -s nullglob
-          for dir in _native_artifacts/zvec-native-*; do
-            rid="${dir##*/zvec-native-}"
-            dest="src/Core/ZVec.NET/runtimes/${rid}/native"
-            mkdir -p "$dest"
-            cp -f "$dir"/* "$dest/" || true
-            echo "Assembled $rid:"
-            ls -la "$dest" || true
-          done
-          echo "=== RID tree ==="
-          find src/Core/ZVec.NET/runtimes -type f | sort
-
-          # Pack-required (HARD). Soft: win-arm64, maccatalyst-arm64 (include if present).
-          HARD_RIDS=(
-            win-x64 linux-x64 linux-arm64 osx-arm64 osx-x64
-            android-arm64 android-x64
-            ios-arm64 iossimulator-arm64
-          )
-          missing=0
-          for rid in "${HARD_RIDS[@]}"; do
-            if ! find "src/Core/ZVec.NET/runtimes/${rid}/native" -type f 2>/dev/null | grep -q .; then
-              echo "::error::Missing HARD RID native: runtimes/${rid}/native/"
-              missing=1
-            fi
-          done
-          if [ "$missing" -ne 0 ]; then
-            exit 1
-          fi
-          if find src/Core/ZVec.NET/runtimes/maccatalyst-arm64/native -type f 2>/dev/null | grep -q .; then
-            echo "Optional maccatalyst-arm64 present — will ship in nupkg"
-          else
-            echo "Optional maccatalyst-arm64 absent — Pack continues"
-          fi
-          if find src/Core/ZVec.NET/runtimes/win-arm64/native -type f 2>/dev/null | grep -q .; then
-            echo "Optional win-arm64 present — will ship in nupkg"
-          else
-            echo "Optional win-arm64 absent — Pack continues"
-          fi
-
-      - name: Pack
-        env:
-          GITHUB_SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          # Stamp RepositoryCommit so nuspec proves which commit was packed (tag Publish SHA gate).
           dotnet pack src/Core/ZVec.NET/ZVec.NET.csproj -c Release -o artifacts/nuget \
             -p:RepositoryCommit="${GITHUB_SHA}" \
             -p:SourceRevisionId="${GITHUB_SHA}"
           ls -la artifacts/nuget
-          NUPKG=$(ls artifacts/nuget/ZVec.NET.*.nupkg | head -n1)
-          echo "=== nupkg runtimes ==="
-          python -c "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); print('\n'.join(n for n in z.namelist() if '/native/' in n))" "$NUPKG"
-          echo "=== nuspec repository ==="
-          unzip -p "$NUPKG" '*.nuspec' | grep -E 'repository|version' | head -n 20 || true
 
-      - name: Assert snupkg + size note
-        shell: bash
+      - name: Assert nupkg version, 12 RIDs, snupkg, 250 MiB
         run: |
           set -euo pipefail
-          NUPKG=$(ls artifacts/nuget/ZVec.NET.*.nupkg | head -n1)
-          SNUPKG=$(ls artifacts/nuget/ZVec.NET.*.snupkg | head -n1)
-          test -f "$NUPKG"
-          test -f "$SNUPKG"
-          SIZE=$(stat -c%s "$NUPKG")
-          echo "nupkg bytes=$SIZE path=$NUPKG"
-          # Soft ceiling (500 MiB). Fat multi-RID packages are expected; fail only on runaway growth.
-          MAX=$((500 * 1024 * 1024))
-          if [ "$SIZE" -gt "$MAX" ]; then
-            echo "ERROR: nupkg exceeds 500 MiB soft gate ($SIZE bytes)" >&2
-            exit 1
-          fi
+          python build/ci/check-nupkg.py \
+            --dir artifacts/nuget \
+            --expect-version "${PACKAGE_VERSION}" \
+            --expect-commit "${GITHUB_SHA}" \
+            --max-mib 250 \
+            --optional-rids "${{ inputs.soft_rids }}"
 
       - name: Upload packages
         uses: actions/upload-artifact@v4
@@ -140,8 +198,11 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # Clean packaged consumer smoke. Linux musl runs inside the official Alpine SDK
+  # image; win-x64 and linux-x64 run on their native hosts. SOFT RIDs that were
+  # not fetched are skipped (android-x64 is never in this matrix).
   validate-consumer:
-    name: validate clean consumer
+    name: validate clean consumer (${{ matrix.rid }})
     needs: pack
     if: needs.pack.result == 'success'
     strategy:
@@ -150,36 +211,57 @@ jobs:
         include:
           - os: windows-latest
             rid: win-x64
+            container: ""
+            skip: ${{ contains(format(',{0},', inputs.soft_rids), ',win-x64,') }}
           - os: ubuntu-latest
             rid: linux-x64
+            container: ""
+            skip: ${{ contains(format(',{0},', inputs.soft_rids), ',linux-x64,') }}
+          - os: ubuntu-latest
+            rid: linux-musl-x64
+            container: mcr.microsoft.com/dotnet/sdk:8.0-alpine
+            skip: ${{ contains(format(',{0},', inputs.soft_rids), ',linux-musl-x64,') }}
     runs-on: ${{ matrix.os }}
     steps:
+      # Job-level `if` cannot see matrix.*, so a SOFT RID gates every step here.
       - uses: actions/checkout@v4
+        if: ${{ !matrix.skip }}
+        with:
+          submodules: false
 
       - name: Setup .NET
+        if: ${{ !matrix.skip && matrix.container == '' }}
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
 
       - name: Download nupkg
+        if: ${{ !matrix.skip }}
         uses: actions/download-artifact@v4
         with:
           name: nuget-packages
           path: artifacts/nuget
 
       - name: Download native for smoke RID
+        if: ${{ !matrix.skip }}
         uses: actions/download-artifact@v4
         with:
           name: zvec-native-${{ matrix.rid }}
           path: _rid_native
 
-      - name: Consumer smoke (restore from local feed)
+      - name: Consumer smoke (native host)
+        if: ${{ !matrix.skip && matrix.container == '' }}
         shell: bash
         run: |
           set -euo pipefail
-          # Normalize CRLF if a checkout ever reintroduces it (Windows runners).
-          sed -i 's/\r$//' build/ci/validate-consumer.sh 2>/dev/null || \
-            sed -i.bak 's/\r$//' build/ci/validate-consumer.sh
-          chmod +x build/ci/validate-consumer.sh || true
-          ls -la _rid_native || true
           bash build/ci/validate-consumer.sh "${{ matrix.rid }}" artifacts/nuget _rid_native
+
+      - name: Consumer smoke (Alpine musl container)
+        if: ${{ !matrix.skip && matrix.container != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "$PWD:/src" -w /src \
+            "${{ matrix.container }}" \
+            sh -c "set -e; apk add --no-cache bash python3 >/dev/null; bash build/ci/validate-consumer.sh '${{ matrix.rid }}' artifacts/nuget _rid_native"

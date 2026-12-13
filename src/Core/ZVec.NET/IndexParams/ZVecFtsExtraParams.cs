@@ -46,6 +46,18 @@ public sealed class ZVecFtsExtraParams
     public int? MaxTokenLength { get; init; }
 
     /// <summary>jieba only. Directory containing jieba.dict.utf8 and hmm_model.utf8.</summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Dictionary priority (zvec v0.8.0+ / #807):</b>
+    /// per-index <see cref="JiebaDictDir"/> &gt; the <c>ZVEC_JIEBA_DICT_DIR</c> environment variable
+    /// &gt; the LZ4-embedded default dictionary and HMM model shipped inside the native library.
+    /// </para>
+    /// <para>
+    /// The global Jieba dictionary C APIs (<c>zvec_config_data_set_jieba_dict_dir</c>,
+    /// <c>zvec_set_default_jieba_dict_dir</c>) were removed in v0.8.0; Jieba works out of the box
+    /// without any configuration.
+    /// </para>
+    /// </remarks>
     public string? JiebaDictDir { get; init; }
 
     /// <summary>jieba only. Optional user dictionary path.</summary>

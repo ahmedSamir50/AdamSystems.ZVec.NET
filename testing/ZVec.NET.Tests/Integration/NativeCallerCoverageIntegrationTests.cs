@@ -1,5 +1,6 @@
 using FluentAssertions;
 using ZVec.NET.Exceptions;
+using ZVec.NET.Internal;
 using ZVec.NET.Query;
 
 namespace ZVec.NET.Tests.Integration;
@@ -44,7 +45,7 @@ public class NativeCallerCoverageIntegrationTests : IClassFixture<ZVecRealNative
                     Name = "embedding",
                     DataType = ZVecDataType.VectorFp32,
                     Dimension = 4,
-                    IndexParam = new ZVecIvfIndexParam { CentroidsNum = 4 }
+                    IndexParam = new ZVecIvfIndexParam { Nlist = 4 }
                 }
             ]
         };
@@ -376,11 +377,15 @@ public class NativeCallerCoverageIntegrationTests : IClassFixture<ZVecRealNative
     }
 
     [Fact]
-    public void DiskAnn_Index_CreateAndOpen_Succeeds_OnLinuxOnly()
+    public void DiskAnn_Index_CreateAndOpen_Succeeds()
     {
         _fixture.SkipIfNotAvailable();
-        if (!OperatingSystem.IsLinux())
-            Assert.Skip("DiskANN native path requires Linux");
+        if (!ZVecPlatformRequirements.IsDiskAnnSupported(
+                ZVecPlatformRequirements.CurrentOs,
+                ZVecPlatformRequirements.CurrentArchitecture))
+        {
+            Assert.Skip("DiskANN requires a 64-bit supported platform.");
+        }
 
         _factory = new ZVecFactory();
         _factory.Initialize();
@@ -406,11 +411,30 @@ public class NativeCallerCoverageIntegrationTests : IClassFixture<ZVecRealNative
         try
         {
             using var col = _factory.CreateAndOpen(path, schema);
+            var vector = new float[] { 0.1f, 0.2f, 0.3f, 0.4f };
             col.Insert(ZVecDoc.Create("d1",
                 denseVectors: new Dictionary<string, ReadOnlyMemory<float>>
                 {
-                    ["embedding"] = new float[] { 0.1f, 0.2f, 0.3f, 0.4f }
+                    ["embedding"] = vector
                 })).IsSuccess.Should().BeTrue();
+
+            var hits = col.Query(
+                new ZVecQuery
+                {
+                    FieldName = "embedding",
+                    Vector = vector,
+                    QueryParams = new ZVecDiskAnnQueryParams
+                    {
+                        ListSize = 64,
+                        Radius = 0f,
+                        IsLinear = false,
+                        IsUsingRefiner = false
+                    }
+                },
+                topk: 1,
+                includeVector: false);
+
+            hits.Should().ContainSingle().Which.Id.Should().Be("d1");
         }
         catch (ZVecNativeException ex) when (ex.ErrorCode == ZVecErrorCode.NotSupported)
         {

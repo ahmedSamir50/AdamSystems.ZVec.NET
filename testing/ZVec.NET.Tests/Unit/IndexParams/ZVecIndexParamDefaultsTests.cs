@@ -32,11 +32,16 @@ public class ZVecIndexParamDefaultsTests
     {
         var p = new ZVecIvfIndexParam();
         p.MetricType.Should().Be(ZVecMetricType.L2);
-        p.CentroidsNum.Should().Be(ZVecDefaults.Ivf.CentroidsNum);
-        p.Nlist.Should().Be(ZVecDefaults.Ivf.Nlist);
-        p.Nprobe.Should().Be(ZVecDefaults.Ivf.Nprobe);
+#pragma warning disable CS0618 // CentroidsNum is the obsolete alias under test.
+        p.CentroidsNum.Should().Be(1024);
+#pragma warning restore CS0618
+        p.Nlist.Should().Be(1024);
+        p.Nprobe.Should().Be(10);
+        p.NIters.Should().Be(10);
+        p.UseSoar.Should().BeFalse();
         p.QuantizeType.Should().Be(ZVecQuantizeType.Undefined);
         p.EnableRotate.Should().BeFalse();
+        p.PqParams.Should().BeNull();
     }
 
     [Fact]
@@ -71,6 +76,7 @@ public class ZVecIndexParamDefaultsTests
         p.SaturateGraph.Should().BeFalse();
         p.UseContiguousMemory.Should().BeFalse();
         p.UseIdMap.Should().BeFalse();
+        p.TwoPassBuild.Should().BeTrue();
         p.QuantizeType.Should().Be(ZVecQuantizeType.Undefined);
         p.EnableRotate.Should().BeFalse();
     }
@@ -88,7 +94,7 @@ public class ZVecIndexParamDefaultsTests
     public void ZVecInvertIndexParam_Defaults()
     {
         var p = new ZVecInvertIndexParam();
-        p.EnableRangeOptimization.Should().BeFalse();
+        p.EnableRangeOptimization.Should().BeTrue();
         p.EnableExtendedWildcard.Should().BeFalse();
     }
 }

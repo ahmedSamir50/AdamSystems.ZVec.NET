@@ -15,9 +15,15 @@ cp -a /src/src/Core/ZVec.NET "$WORK/src/Core/"
 cp -a /src/testing/ZVec.NET.Tests "$WORK/testing/"
 cp -a /src/build/ZVec.NET.snk "$WORK/build/"
 cp -a /src/Directory.Build.props /src/Directory.Packages.props "$WORK/"
+# NativeMethodsHeaderParityTests reads the vendored v0.9.0 c_api.h; the managed
+# container tree needs it even though the native binary comes from runtimes/.
+mkdir -p "$WORK/src/Native/ZVec.Native/external/zvec/src/include/zvec"
+cp -a /src/src/Native/ZVec.Native/external/zvec/src/include/zvec/c_api.h \
+    "$WORK/src/Native/ZVec.Native/external/zvec/src/include/zvec/c_api.h"
 rm -rf "$WORK/src/Core/ZVec.NET/bin" "$WORK/src/Core/ZVec.NET/obj"
 rm -rf "$WORK/testing/ZVec.NET.Tests/bin" "$WORK/testing/ZVec.NET.Tests/obj"
 test -f "$WORK/src/Core/ZVec.NET/runtimes/linux-x64/native/libzvec_c_api.so"
+test -f "$WORK/src/Native/ZVec.Native/external/zvec/src/include/zvec/c_api.h"
 
 cd "$WORK"
 export NUGET_PACKAGES=/tmp/nuget_packages

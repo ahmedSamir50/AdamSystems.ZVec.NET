@@ -3,11 +3,13 @@ namespace ZVec.NET;
 /// <summary>DiskANN index parameters.</summary>
 /// <remarks>
 /// <para>
-/// <b>Platform requirement:</b> DiskANN is currently supported on Linux only.
-/// Upstream may load libaio dynamically for async I/O and falls back to synchronous <c>pread</c> when it is absent.
+/// <b>Platform requirement:</b> DiskANN is supported on every 64-bit Windows, Linux, macOS,
+/// Android, and iOS target (x64 or ARM64). libaio/io_uring are optional at runtime; without them
+/// the engine falls back to synchronous <c>pread</c>. Windows uses overlapped I/O.
 /// </para>
 /// <para>
-/// The SDK throws <see cref="PlatformNotSupportedException"/> on non-Linux platforms before calling native APIs.
+/// The SDK throws <see cref="PlatformNotSupportedException"/> on 32-bit processes before calling
+/// native APIs.
 /// </para>
 /// </remarks>
 public sealed class ZVecDiskAnnIndexParam : ZVecIndexParam

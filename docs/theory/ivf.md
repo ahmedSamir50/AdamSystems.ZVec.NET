@@ -52,13 +52,18 @@ flowchart TB
 |---------|-------------------|
 | Build type | `ZVecIvfIndexParam` |
 | Metric | `ZVecDefaults.Ivf.MetricType` = **L2** |
-| Centroids | `CentroidsNum` = **256** |
-| `Nlist` | **16** |
-| Build `Nprobe` field | **8** (`ZVecDefaults.Ivf.Nprobe`) |
+| `Nlist` (canonical; `CentroidsNum` is an obsolete alias) | **1024** |
+| `NIters` | **10** |
+| Build `UseSoar` | **false** |
+| Build `Nprobe` field | **10** (`ZVecDefaults.Ivf.Nprobe`) |
 | Query | `ZVecIvfQueryParams` |
-| Default query \(n_{\mathrm{probe}}\) | `ZVecDefaults.Query.IvfNprobe` = **8** |
+| Default query \(n_{\mathrm{probe}}\) | `ZVecDefaults.Query.IvfNprobe` = **10** |
 | Scale factor | `ZVecDefaults.Query.IvfScaleFactor` = **10.0** |
 | Platform | All supported RIDs |
+
+> **0.9.0 upgrade delta:** the native build changed from **256 lists / 0 iterations** to
+> **1024 lists / 10 iterations**, and the default query \(n_{\mathrm{probe}}\) changed from **8**
+> to **10**. These defaults match zvec `v0.9.0` `constants.h`.
 
 Tune query `Nprobe` upward if recall is low; measure latency on your corpus.
 

@@ -13,6 +13,7 @@ internal sealed class NativeIndexParamBuilder : IDisposable
     {
         ArgumentNullException.ThrowIfNull(param);
         ZVecPlatformRequirements.ThrowIfUnsupported(param);
+        ZVecPqValidation.ThrowIfPqOnNonIvf(param);
 
         if (param is ZVecHnswRabitqIndexParam)
         {
@@ -65,16 +66,42 @@ internal sealed class NativeIndexParamBuilder : IDisposable
                 break;
 
             case ZVecIvfIndexParam ivf:
+                // Resolve (and validate) PQ before touching native state so conflicts surface as
+                // ArgumentException rather than a partially configured native handle.
+                ZVecPqQuantizerParams? pq = ZVecPqValidation.Resolve(ivf);
+
                 ZVecError.ThrowIfFailed(
                     (ZVecErrorCode)NativeMethods.zvec_index_params_set_metric_type(_handle, (int)ivf.MetricType), 
                     nameof(NativeMethods.zvec_index_params_set_metric_type));
                 ZVecError.ThrowIfFailed(
                     (ZVecErrorCode)NativeMethods.zvec_index_params_set_quantize_type(_handle, (int)ivf.QuantizeType), 
                     nameof(NativeMethods.zvec_index_params_set_quantize_type));
-                ApplyEnableRotate(ivf.QuantizeType, ivf.EnableRotate);
+
+                // Never call ApplyEnableRotate for PQ: set_quantizer_pq replaces the whole
+                // QuantizerParam (including its rotation flag).
+                if (pq is null)
+                    ApplyEnableRotate(ivf.QuantizeType, ivf.EnableRotate);
+
                 ZVecError.ThrowIfFailed(
-                    (ZVecErrorCode)NativeMethods.zvec_index_params_set_ivf_params(_handle, ivf.CentroidsNum, 0, false), 
+                    (ZVecErrorCode)NativeMethods.zvec_index_params_set_ivf_params(_handle, ivf.Nlist, ivf.NIters, ivf.UseSoar),
                     nameof(NativeMethods.zvec_index_params_set_ivf_params));
+
+                if (pq is not null)
+                {
+                    var nativePq = new NativePqQuantizerParams
+                    {
+                        NumChunk = pq.NumChunk,
+                        NumBits = pq.NumBits,
+                        EnableRotate = pq.EnableRotate ? (byte)1 : (byte)0,
+                        FastScan = pq.FastScan ? (byte)1 : (byte)0,
+                        OpqIter = (uint)pq.OpqIter,
+                        OpqPqIter = (uint)pq.OpqPqIter
+                    };
+
+                    ZVecError.ThrowIfFailed(
+                        (ZVecErrorCode)NativeMethods.zvec_index_params_set_quantizer_pq(_handle, in nativePq),
+                        nameof(NativeMethods.zvec_index_params_set_quantizer_pq));
+                }
                 break;
 
             case ZVecIvfRabitqIndexParam ivfRq:

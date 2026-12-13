@@ -10,14 +10,16 @@
     <!-- XML docs for IntelliSense / future DocFX or XML→markdown API pages. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591;CS1574</NoWarn>
-    <!-- Version = our SemVer + pinned ZVec native: 1.0.0-beta.6+zvec.0.7.0. TFMs live in TargetFrameworks + lib/, NOT in the version string. -->
-    <Version>1.0.0-beta.6+zvec.0.7.0</Version>
+    <!-- Version = SemVer only; native pin lives in PackageReleaseNotes/README, NOT in +build metadata
+         (build metadata triggers the NuGet.org SemVer 2.0 warning). TFMs live in TargetFrameworks + lib/.
+         Git tag is v1.0.0-rc1. Stable 1.0.0 / tag v1.0.0 is reserved for upstream ZVec 1.0.0. -->
+    <Version>1.0.0-rc1</Version>
     <Authors>Ahmed Samir https://github.com/ahmedSamir50</Authors>
     <Company>Adam Systems EGY</Company>
     <Description>High-performance .NET SDK for Alibaba ZVec — the "SQLite of Vector DBs". Zero-allocation vector pipelines (ReadOnlyMemory&lt;float&gt;), sync + async APIs, DI-first design. Wraps the official zvec_c_api C++ core with idiomatic C#: SafeHandle guarantees, HNSW/IVF/Flat/DiskANN/Vamana/FTS indexes, hybrid search, schema evolution, and cross-platform native binaries.</Description>
     <PackageTags>zvec;vector-database;embeddings;HNSW;semantic-search;RAG;dotnet;alibaba;similarity-search;ann;maui</PackageTags>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
-    <PackageReleaseNotes>1.0.0-beta.6 wrapping ZVec C++ 0.7.0: IVF-RaBitQ, DocIterator, FTS ngram, Vamana two-pass build. ABI floor 0.7.0 — upgrade required from +zvec.0.6.0 packages. See CHANGELOG.</PackageReleaseNotes>
+    <PackageReleaseNotes>1.0.0-rc1 (release candidate 1) wrapping native ZVec C++ 0.9.0 (native pin recorded here, not in the package version). NuGet 1.0.0-rc1, git tag v1.0.0-rc1; ABI floor 0.9.0 — upgrade required from earlier +zvec packages. Grouped vector search, IVF PQ4/PQ8 + FastScan/OPQ, Uniform UINT4/7/8, Flush + I/O-backend diagnostics, OutputFields projection, max_doc_count_per_segment, and 12 shipped RIDs (11 hash-pinned prebuilts + source-built android-x64; maccatalyst-arm64 dropped). Defaults aligned with upstream (IVF 1024 lists / 10 iters / nprobe 10; Invert range optimization on; Vamana two-pass on); HNSW M=16/EfConstruction=200 kept intentionally. Successor to the 1.0.0-beta.x train; stable 1.0.0 is reserved for upstream ZVec 1.0.0, then SDK versions track upstream major.minor with patch numbers for fixes. Install with `dotnet add package ZVec.NET --version 1.0.0-rc1`. See CHANGELOG.</PackageReleaseNotes>
     <PackageProjectUrl>https://github.com/ahmedSamir50/AdamSystems.ZVec.NET</PackageProjectUrl>
     <RepositoryUrl>https://github.com/ahmedSamir50/AdamSystems.ZVec.NET</RepositoryUrl>
     <RepositoryType>git</RepositoryType>

@@ -326,6 +326,33 @@ public sealed class ZVecFactory : IZvecFactory
             compatible);
     }
 
+    /// <inheritdoc/>
+    public ZVecIoBackendInfo GetIoBackendInfo()
+    {
+        ThrowIfNotInitialized();
+
+        uint rawType = NativeMethods.zvec_get_io_backend_type();
+
+        // Both strings are thread-local and valid only until the next call on this thread:
+        // copy them immediately and never retain the native pointers.
+        nint namePtr = NativeMethods.zvec_get_io_backend_type_name(rawType);
+        string backendName = namePtr != IntPtr.Zero
+            ? System.Runtime.InteropServices.Marshal.PtrToStringUTF8(namePtr) ?? string.Empty
+            : string.Empty;
+
+        nint descriptionPtr = NativeMethods.zvec_get_io_backend_description();
+        string description = descriptionPtr != IntPtr.Zero
+            ? System.Runtime.InteropServices.Marshal.PtrToStringUTF8(descriptionPtr) ?? string.Empty
+            : string.Empty;
+
+        return new ZVecIoBackendInfo
+        {
+            BackendType = (ZVecIoBackendType)rawType,
+            BackendName = backendName,
+            Description = description
+        };
+    }
+
     // =========================================================================
     // IDisposable / IAsyncDisposable
     // =========================================================================
