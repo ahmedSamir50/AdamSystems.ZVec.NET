@@ -10,11 +10,12 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Consume upstream Alibaba zvec; build its official fat C API DLL (zvec_c_api).
-set(OVERRIDE_GIT_DESCRIBE "v0.7.0" CACHE STRING "Force zvec ABI version (shallow clones have no tags)" FORCE)
+set(OVERRIDE_GIT_DESCRIBE "v0.9.0" CACHE STRING "Force zvec ABI version (shallow clones have no tags)" FORCE)
 
 set(BUILD_TESTING OFF CACHE BOOL "Disable Zvec tests" FORCE)
 set(BUILD_TOOLS OFF CACHE BOOL "Disable Zvec tools" FORCE)
 set(BUILD_EXAMPLES OFF CACHE BOOL "Disable Zvec examples" FORCE)
+set(BUILD_BENCHMARKS OFF CACHE BOOL "Disable Zvec benchmarks" FORCE)
 set(BUILD_PYTHON_BINDINGS OFF CACHE BOOL "Disable Zvec Python bindings" FORCE)
 set(BUILD_C_BINDINGS ON CACHE BOOL "Build upstream official zvec_c_api" FORCE)
 

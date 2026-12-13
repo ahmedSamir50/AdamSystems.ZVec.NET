@@ -181,6 +181,9 @@ public static class ZVecDefaults
     /// <summary>Default parameters for Collection schemas.</summary>
     public static class Collection
     {
+        /// <summary>Native minimum for <c>max_doc_count_per_segment</c> (1000).</summary>
+        public const int MinDocCountPerSegment = 1000;
+
         /// <summary>Default maximum documents per segment: 10,000,000.</summary>
         public const int MaxDocCountPerSegment = 10_000_000;
 
@@ -386,11 +389,44 @@ public static class ZVecDefaults
         /// <summary>Message shown when an unsupported data type is passed to a scalar field.</summary>
         public const string NativeDataTypeNotSupported = "Data type {0} is not supported for scalar fields.";
 
+        /// <summary>
+        /// Message shown when <see cref="ZVecDataType.VectorUint8"/> vector data is requested while
+        /// unmarshalling a document. Field metadata create/read is supported; doc insert/query and
+        /// vector index params are not.
+        /// </summary>
+        public const string VectorUint8NotSupported =
+            "ZVecDataType.VectorUint8 (VECTOR_UINT8 = 28) is metadata-only in 0.9.0: native's dense-vector range is VECTOR_BINARY32..VECTOR_INT16, so it cannot carry a vector index param, and managed insert/query marshalling is float-only. Query with includeVector: false (scalar fields still work) or use a float vector type.";
+
         /// <summary>Message shown when the native library fails to allocate a vector query.</summary>
         public const string NativeQueryCreateFailed = "Failed to create native vector query (zvec_vector_query_create returned null).";
 
         /// <summary>Message shown when the native library fails to allocate index parameters.</summary>
         public const string NativeIndexParamsCreateFailed = "Failed to create native index parameters (zvec_index_params_create returned null).";
+
+        /// <summary>Shown when <see cref="ZVecIvfIndexParam.PqParams"/> is set without <c>QuantizeType = Pq</c>.</summary>
+        public const string PqParamsRequirePqQuantizeType =
+            "ZVecIvfIndexParam.PqParams requires QuantizeType = ZVecQuantizeType.Pq.";
+
+        /// <summary>Shown when <see cref="ZVecQuantizeType.Pq"/> is used on a non-IVF index.</summary>
+        public const string PqOnlyOnIvf =
+            "ZVecQuantizeType.Pq is IVF-only in 0.9.0 (use ZVecIvfIndexParam.PqParams). HNSW-PQ is not exposed by the zvec v0.9.0 C API; Flat, Vamana, and DiskANN also reject PQ.";
+
+        /// <summary>Shown when the IVF index enables rotation but <see cref="ZVecPqQuantizerParams.EnableRotate"/> is false.</summary>
+        public const string PqRotateConflict =
+            "PqParams.EnableRotate cannot be false when the IVF index sets EnableRotate = true. Enable OPQ on PqParams or disable rotation on the index.";
+
+        /// <summary>Shown when <see cref="ZVecPqQuantizerParams.NumChunk"/> is not strictly positive.</summary>
+        public const string PqNumChunkMustBePositive = "PqParams.NumChunk must be strictly positive.";
+
+        /// <summary>Shown when <see cref="ZVecPqQuantizerParams.NumBits"/> is not 4 or 8.</summary>
+        public const string PqNumBitsInvalid = "PqParams.NumBits must be 4 or 8.";
+
+        /// <summary>Shown when <see cref="ZVecPqQuantizerParams.FastScan"/> is requested for PQ8.</summary>
+        public const string PqFastScanRequires4Bits = "PqParams.FastScan requires NumBits = 4 (FastScan is PQ4-only).";
+
+        /// <summary>Shown when PQ4 chunking does not divide the vector dimension. Args: dimension, numChunk.</summary>
+        public const string PqDimensionNotDivisible =
+            "PQ4 requires the vector dimension ({0}) to be divisible by PqParams.NumChunk ({1}). PQ8 accepts any positive NumChunk.";
 
         /// <summary>Message shown when the native library fails to allocate field schema.</summary>
         public const string NativeFieldSchemaCreateFailed = "Failed to create native field schema (zvec_field_schema_create returned null).";
@@ -422,15 +458,6 @@ public static class ZVecDefaults
         public const string NativeHnswRabitqParamsNotSupported =
             "HNSW-RaBitQ index params are not supported via the official C API: zvec_index_params_create has no HNSW_RABITQ case (would create Flat) and there are no set_hnsw_rabitq_* exports. Use HNSW/Flat/IVF until upstream fixes c_api, or use Python's C++ bindings.";
 
-        /// <summary>
-        /// Group-by works in Python via pybind → C++ <c>Collection::GroupByQuery</c>
-        /// (<c>python_collection.cc</c>), not via <c>c_api.h</c>. The C API exposes
-        /// <c>zvec_group_by_vector_query_*</c> builders but no collection DQL sibling of
-        /// <c>zvec_collection_query</c> / <c>zvec_collection_multi_query</c>.
-        /// </summary>
-        public const string NativeGroupByQueryNotSupported =
-            "Group-by cannot execute through the official C API: Python uses pybind Collection.GroupByQuery → C++ Collection::GroupByQuery; c_api.h has zvec_group_by_vector_query_* builders but no zvec_collection_group_by_query alongside zvec_collection_query / zvec_collection_multi_query.";
-
         /// <summary>Message shown when the native library fails to allocate iterator options.</summary>
         public const string NativeIteratorOptionsCreateFailed = "Failed to create native iterator options.";
 
@@ -443,6 +470,31 @@ public static class ZVecDefaults
         /// <summary>Message shown when <see cref="ZVecQuery.DocumentId"/> conflicts with other query inputs. Arg: parameter name.</summary>
         public const string QueryDocumentIdConflict =
             "DocumentId cannot be combined with Vector, SparseVector, or Fts on the same query.";
+
+        /// <summary>
+        /// Message shown when an empty <c>[]</c> output-fields projection is passed to a single-vector query.
+        /// </summary>
+        public const string OutputFieldsEmptyOnQuery =
+            "An empty output-fields list cannot express '0 scalar fields' on a single-vector query: the zvec v0.9.0 C API maps count == 0 to all fields. Pass null for all fields, a non-empty subset, or use MultiQuery/DocIterator for IDs and scores only.";
+
+        /// <summary>
+        /// Message shown when an empty <c>[]</c> output-fields projection is passed to a group-by query.
+        /// </summary>
+        public const string OutputFieldsEmptyOnGroupBy =
+            "An empty output-fields list cannot express '0 scalar fields' on a group-by query: the zvec v0.9.0 C API maps count == 0 to all fields. Pass null for all fields or a non-empty subset.";
+
+        /// <summary>
+        /// Message shown when an empty <c>[]</c> output-fields projection is passed to Fetch.
+        /// </summary>
+        public const string OutputFieldsEmptyOnFetch =
+            "An empty output-fields list cannot express '0 scalar fields' on Fetch: the zvec v0.9.0 C API maps count == 0 to all fields. Pass null for all fields or a non-empty subset.";
+
+        /// <summary>
+        /// Message shown when multi-query sub-queries carry conflicting <see cref="ZVecQuery.OutputFields"/>
+        /// projections.
+        /// </summary>
+        public const string OutputFieldsConflictInMultiQuery =
+            "Sub-queries of a multi-query carry conflicting OutputFields projections. Pass a single outputFields argument to Query/QueryAsync, or use identical OutputFields on every sub-query (null = all fields).";
 
         /// <summary>Message shown when a document id referenced by a query was not found. Arg: document id.</summary>
         public const string QueryDocumentNotFound = "Document '{0}' was not found.";
@@ -461,8 +513,9 @@ public static class ZVecDefaults
         /// <summary>Message shown when a vector dimension is not strictly positive.</summary>
         public const string VectorDimensionMustBePositive = "Vector dimension must be strictly positive.";
 
-        /// <summary>Message shown when max document count per segment is not strictly positive.</summary>
-        public const string MaxDocCountPerSegmentMustBePositive = "Max document count per segment must be strictly positive.";
+        /// <summary>Message shown when max document count per segment is outside [1000, int.MaxValue].</summary>
+        public const string MaxDocCountPerSegmentOutOfRange =
+            "Max document count per segment must be in the range [1000, 2147483647] (native MAX_DOC_COUNT_PER_SEGMENT_MIN_THRESHOLD = 1000).";
 
         /// <summary>Message shown when <c>ZVecFilterBuilder.Where</c> receives an unsupported compare operator.</summary>
         public const string UnsupportedCompareOp = "Unsupported compare operator {0}.";
@@ -504,18 +557,18 @@ public static class ZVecDefaults
             "See CONTRIBUTING.md and README (Native RIDs). Ensure runtimes/{rid}/native has zvec_c_api for your platform, or restore the ZVec.NET NuGet with matching native assets.";
 
         /// <summary>
-        /// Platform gate: HNSW-RaBitQ and IVF-RaBitQ are not available on ARM.
-        /// On x64, HNSW-RaBitQ is still rejected by the C API gap; IVF-RaBitQ is supported via C API on x64.
+        /// Platform gate: RaBitQ indexes are only built for Windows x64, Linux/macOS x64+ARM64,
+        /// and Android/iOS ARM64. Windows ARM64, Android/iOS x64, and 32-bit platforms ship stubs.
         /// </summary>
-        public const string RabitqRequiresX64Avx2 =
-            "RaBitQ indexes (HNSW-RaBitQ and IVF-RaBitQ) are not available on ARM architectures. On x86_64, HNSW-RaBitQ create is still blocked by the official C API; IVF-RaBitQ is supported when the native library is x86_64 with AVX2 or higher.";
+        public const string RabitqUnsupportedPlatform =
+            "RaBitQ indexes (HNSW-RaBitQ and IVF-RaBitQ) are not supported on this platform. Native zvec v0.9.0 builds RaBitQ only for Windows x64, Linux/macOS x64 and ARM64, and Android/iOS ARM64; Windows ARM64, Android/iOS x64, and 32-bit platforms ship stub libraries.";
 
         /// <summary>
-        /// Platform gate: DiskANN is supported on Linux (any arch) and macOS ARM64 only.
-        /// Windows and macOS x64 are blocked. libaio is optional at runtime via dlopen.
+        /// Platform gate: DiskANN is supported on any 64-bit Windows/Linux/macOS/Android/iOS
+        /// target (x64 or ARM64).
         /// </summary>
-        public const string DiskAnnRequiresSupportedPlatform =
-            "DiskANN is supported on Linux and on macOS ARM64 (Apple Silicon) only. Optional libaio improves async I/O; without it the engine falls back to synchronous pread.";
+        public const string DiskAnnRequires64BitPlatform =
+            "DiskANN requires a 64-bit Windows, Linux, macOS, Android, or iOS process (x64 or ARM64).";
 
         /// <summary>ABI mismatch message format: requires &gt;= min with major == requiredMajor. Args: minVersion, requiredMajor, foundVersion.</summary>
         public const string AbiMismatchRequiresMinSameMajor =

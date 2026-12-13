@@ -20,6 +20,24 @@ public sealed class ZVecIvfIndexParam : ZVecIndexParam
 
     /// <summary>
     /// When true and <see cref="QuantizeType"/> is Int8 or Int4, apply random rotation before quantization.
+    /// Not used for <see cref="ZVecQuantizeType.Pq"/> — configure OPQ on <see cref="PqParams"/> instead.
     /// </summary>
     public bool EnableRotate { get; init; } = ZVecDefaults.Quantizer.EnableRotate;
+
+    /// <summary>
+    /// Optional IVF Product Quantization (PQ4/PQ8 + FastScan + OPQ) configuration.
+    /// Requires <see cref="QuantizeType"/> = <see cref="ZVecQuantizeType.Pq"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// When <c>null</c> and <see cref="QuantizeType"/> is <see cref="ZVecQuantizeType.Pq"/>, the SDK
+    /// uses PQ8 defaults (8 chunks, 8 bits, OPQ off) with <c>EnableRotate</c> inherited from
+    /// <see cref="EnableRotate"/>.
+    /// </para>
+    /// <para>
+    /// <b>IVF-only:</b> PQ is rejected on HNSW/Flat/Vamana/DiskANN index parameters in 0.9.0;
+    /// HNSW-PQ is not exposed by the zvec <c>v0.9.0</c> C API.
+    /// </para>
+    /// </remarks>
+    public ZVecPqQuantizerParams? PqParams { get; init; }
 }

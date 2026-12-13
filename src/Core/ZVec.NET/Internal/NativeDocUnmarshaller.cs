@@ -87,7 +87,7 @@ internal static class NativeDocUnmarshaller
         new Dictionary<string, IReadOnlyDictionary<int, float>>();
 
     internal static bool IsVectorDataType(ZVecDataType dataType) =>
-        dataType is >= ZVecDataType.VectorBinary32 and <= ZVecDataType.VectorInt16
+        dataType is >= ZVecDataType.VectorBinary32 and <= ZVecDataType.VectorUint8
             or >= ZVecDataType.SparseVectorFp16 and <= ZVecDataType.SparseVectorFp32;
 
     private static Dictionary<string, ZVecDataType>? BuildMap(ZVecCollectionSchema? schema)
@@ -112,6 +112,17 @@ internal static class NativeDocUnmarshaller
         Dictionary<string, ReadOnlyMemory<float>>? denseVectors,
         Dictionary<string, IReadOnlyDictionary<int, float>>? sparseVectors)
     {
+        // VECTOR_UINT8 is schema/metadata-only in 0.9.0: there is no C API path to read its bytes
+        // (managed vector marshalling is float-only). Scalar-only projections (includeVector:false)
+        // must return normally; only an explicit vector request fails.
+        if (dataType == ZVecDataType.VectorUint8)
+        {
+            if (denseVectors is null)
+                return;
+
+            throw new NotSupportedException(ZVecDefaults.Errors.VectorUint8NotSupported);
+        }
+
         if (dataType == ZVecDataType.SparseVectorFp32)
         {
             if (sparseVectors is null)

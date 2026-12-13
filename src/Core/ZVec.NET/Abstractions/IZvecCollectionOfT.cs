@@ -71,6 +71,19 @@ public interface IZvecCollection<
         bool includeVector = true,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Grouped vector search mapped to <typeparamref name="T"/> (untyped
+    /// <see cref="ZVecGroupByQuery"/> input, AOT-safe).
+    /// </summary>
+    /// <remarks>
+    /// Each <see cref="ZVecGroupResult{T}.Hits"/> entry maps the document through the typed ODM and
+    /// keeps its native score. <see cref="ZVecGroupResult{T}.GroupByValue"/> is native-stringified.
+    /// </remarks>
+    IReadOnlyList<ZVecGroupResult<T>> QueryGroupBy(ZVecGroupByQuery groupQuery);
+
+    /// <inheritdoc cref="QueryGroupBy(ZVecGroupByQuery)"/>
+    ValueTask<IReadOnlyList<ZVecGroupResult<T>>> QueryGroupByAsync(ZVecGroupByQuery groupQuery, CancellationToken ct = default);
+
     void AddColumn<TProp>(Expression<Func<T, TProp>> property, string? defaultExpression = null);
     ValueTask AddColumnAsync<TProp>(Expression<Func<T, TProp>> property, string? defaultExpression = null, CancellationToken ct = default);
 
@@ -101,4 +114,10 @@ public interface IZvecCollection<
 
     void Optimize();
     ValueTask OptimizeAsync(CancellationToken ct = default);
+
+    /// <inheritdoc cref="IZvecCollectionDdl.Flush"/>
+    void Flush();
+
+    /// <inheritdoc cref="IZvecCollectionDdl.FlushAsync"/>
+    ValueTask FlushAsync(CancellationToken ct = default);
 }

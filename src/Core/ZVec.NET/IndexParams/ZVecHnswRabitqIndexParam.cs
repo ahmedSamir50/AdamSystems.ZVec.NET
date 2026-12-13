@@ -5,11 +5,13 @@ namespace ZVec.NET;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Platform requirement:</b> HNSW-RaBitQ is currently supported only on x86_64 with AVX2 or higher
-/// instruction set support. It is not available on ARM architectures.
+/// <b>Platform requirement:</b> native zvec <c>v0.9.0</c> builds RaBitQ for Windows x64,
+/// Linux/macOS x64 and ARM64, and Android/iOS ARM64 only. Windows ARM64, Android/iOS x64, and
+/// 32-bit platforms ship stub libraries.
 /// </para>
 /// <para>
-/// The SDK throws <see cref="PlatformNotSupportedException"/> on Arm/Arm64 before calling native APIs.
+/// The SDK throws <see cref="PlatformNotSupportedException"/> on unsupported OS/architecture
+/// combinations before calling native APIs.
 /// </para>
 /// <para>
 /// <b>C API gap:</b> official <c>zvec_index_params_create</c> does not construct

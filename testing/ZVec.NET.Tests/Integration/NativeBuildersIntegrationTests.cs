@@ -188,6 +188,7 @@ public class NativeBuildersIntegrationTests : IClassFixture<ZVecRealNativeFixtur
                 GroupByField = "category",
                 GroupSize = 2,
                 Topk = 3,
+                IncludeVector = false,
                 Filter = "category != \"\"",
                 Query = new ZVecQuery
                 {
@@ -196,7 +197,7 @@ public class NativeBuildersIntegrationTests : IClassFixture<ZVecRealNativeFixtur
                     QueryParams = qp
                 }
             };
-            using var builder = new NativeGroupByQueryBuilder(gq, includeVector: false);
+            using var builder = new NativeGroupByQueryBuilder(gq);
             builder.Handle.Should().NotBe(IntPtr.Zero);
         }
     }
@@ -206,14 +207,6 @@ public class NativeBuildersIntegrationTests : IClassFixture<ZVecRealNativeFixtur
     public void NativeIndexParamBuilder_Each_IndexType_Succeeds(ZVecIndexParam param)
     {
         EnsureFactory();
-        if (param is ZVecDiskAnnIndexParam && !OperatingSystem.IsLinux())
-        {
-            // DiskANN create is Linux-gated in platform requirements.
-            var act = () => new NativeIndexParamBuilder(param);
-            act.Should().Throw<PlatformNotSupportedException>();
-            return;
-        }
-
         using var builder = new NativeIndexParamBuilder(param);
         builder.Handle.Should().NotBe(IntPtr.Zero);
     }

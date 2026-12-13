@@ -61,9 +61,10 @@ ZVec.NET `0.9.0` binds 13 new `v0.9.0` C exports:
   IVF-only** (PQ on HNSW/Flat/Vamana/DiskANN throws `ArgumentException`).
 - **Quantization enums** — `ZVecQuantizeType.UniformUint7/8/4 = 5/6/7` are `type.h` values passed
   through `zvec_index_params_set_quantize_type` (not `c_api.h` macros).
-- **`VECTOR_UINT8` (`= 28`)** — schema/metadata parity only. `c_api.h` has no
-  `flat_data_type`/`storage_data_type` setter and managed doc/query marshalling is `float`-only:
-  **schema create/read is supported; document insert/query of `VectorUint8` is unsupported**.
+- **`VECTOR_UINT8` (`= 28`)** — field metadata parity only. Native's dense-vector range is
+  `VECTOR_BINARY32..VECTOR_INT16` (20–27), so a `VectorUint8` field **cannot carry a vector index
+  param** and is rejected by native schema validation; native DML also has no `VECTOR_UINT8` case.
+  **Metadata create/read (no index param) is supported; document insert/query is unsupported.**
   `includeVector: false` returns normally; `includeVector: true` throws `NotSupportedException`.
 - **FTS `"code"` filter** — `ZVecFtsTokenFilter.Code = 3`, must precede `"lowercase"`; phrase
   `QueryString` on `code` fields returns `InvalidArgument`.

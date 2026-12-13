@@ -20,6 +20,8 @@ public class ZVecFtsNativeStringTests
         ZVecNativeStrings.ToNative(ZVecFtsTokenFilter.Lowercase).Should().Be("lowercase");
         ZVecNativeStrings.ToNative(ZVecFtsTokenFilter.AsciiFolding).Should().Be("ascii_folding");
         ZVecNativeStrings.ToNative(ZVecFtsTokenFilter.Stemmer).Should().Be("stemmer");
+        ZVecNativeStrings.ToNative(ZVecFtsTokenFilter.Code).Should().Be("code");
+        ((int)ZVecFtsTokenFilter.Code).Should().Be(3);
     }
 
     [Fact]

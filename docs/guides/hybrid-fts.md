@@ -1,6 +1,6 @@
 # Hybrid search and FTS
 
-Prefer `includeVector: false` when you do not need result embeddings (lower latency and GC alloc). Default remains `true` for backward compatibility.
+Prefer `includeVector: false` when you do not need result embeddings (lower latency and GC alloc). Single `Query`, `QueryGroupBy`, and `DocIterator` default to `true`; multi-query defaults to `false` (native parity — mixed vector+FTS result batches cannot carry dense vectors).
 
 ## Single vector
 

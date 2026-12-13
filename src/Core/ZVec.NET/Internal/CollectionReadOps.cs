@@ -27,12 +27,21 @@ internal sealed class CollectionReadOps
         }
     }
 
-    public ZVecDoc? Fetch(string pk, bool includeVector = false)
+    public ZVecDoc? Fetch(string pk, bool includeVector = false) =>
+        Fetch(pk, outputFields: null, includeVector);
+
+    /// <summary>
+    /// Fetches one document with an optional scalar-field projection.
+    /// <c>null</c> returns all fields; an empty list throws (the C API maps <c>count == 0</c> to
+    /// all fields on Fetch).
+    /// </summary>
+    public ZVecDoc? Fetch(string pk, IReadOnlyList<string>? outputFields, bool includeVector = false)
     {
         _ctx.ThrowIfDisposed();
         ArgumentException.ThrowIfNullOrWhiteSpace(pk);
+        ValidateOutputFields(outputFields, ZVecDefaults.Errors.OutputFieldsEmptyOnFetch, nameof(outputFields));
 
-        var list = Fetch([pk], includeVector);
+        var list = Fetch([pk], outputFields, includeVector);
         return list.Count > 0 ? list[0] : null;
     }
 
@@ -59,15 +68,27 @@ internal sealed class CollectionReadOps
         }
     }
 
-    public IReadOnlyList<ZVecDoc> Fetch(ReadOnlySpan<string> pks, bool includeVector = false)
+    public IReadOnlyList<ZVecDoc> Fetch(ReadOnlySpan<string> pks, bool includeVector = false) =>
+        Fetch(pks, outputFields: null, includeVector);
+
+    /// <summary>
+    /// Fetches documents by primary key with an optional scalar-field projection.
+    /// <c>null</c> returns all fields; an empty list throws (the C API maps <c>count == 0</c> to
+    /// all fields on Fetch).
+    /// </summary>
+    public IReadOnlyList<ZVecDoc> Fetch(
+        ReadOnlySpan<string> pks,
+        IReadOnlyList<string>? outputFields,
+        bool includeVector = false)
     {
         _ctx.ThrowIfDisposed();
+        ValidateOutputFields(outputFields, ZVecDefaults.Errors.OutputFieldsEmptyOnFetch, nameof(outputFields));
         if (pks.IsEmpty) return [];
 
         _ctx.Gate.EnterRead();
         try
         {
-            return FetchCore(pks, includeVector);
+            return FetchCore(pks, includeVector, outputFields);
         }
         finally
         {
@@ -75,50 +96,77 @@ internal sealed class CollectionReadOps
         }
     }
 
-    public ValueTask<ZVecDoc?> FetchAsync(string pk, bool includeVector = false, CancellationToken ct = default)
+    public ValueTask<ZVecDoc?> FetchAsync(string pk, bool includeVector = false, CancellationToken ct = default) =>
+        FetchAsync(pk, outputFields: null, includeVector, ct);
+
+    /// <summary>
+    /// Asynchronously fetches one document with an optional scalar-field projection.
+    /// </summary>
+    public ValueTask<ZVecDoc?> FetchAsync(
+        string pk,
+        IReadOnlyList<string>? outputFields,
+        bool includeVector = false,
+        CancellationToken ct = default)
     {
         _ctx.ThrowIfDisposed();
         ArgumentException.ThrowIfNullOrWhiteSpace(pk);
+        ValidateOutputFields(outputFields, ZVecDefaults.Errors.OutputFieldsEmptyOnFetch, nameof(outputFields));
         ct.ThrowIfCancellationRequested();
         if (!_ctx.Gate.NeedsAsyncWaitForRead)
-            return new ValueTask<ZVecDoc?>(Fetch(pk, includeVector));
-        return FetchSingleAsyncCore(pk, includeVector, ct);
+            return new ValueTask<ZVecDoc?>(Fetch(pk, outputFields, includeVector));
+        return FetchSingleAsyncCore(pk, outputFields, includeVector, ct);
     }
 
-    private async ValueTask<ZVecDoc?> FetchSingleAsyncCore(string pk, bool includeVector, CancellationToken ct)
+    private async ValueTask<ZVecDoc?> FetchSingleAsyncCore(
+        string pk,
+        IReadOnlyList<string>? outputFields,
+        bool includeVector,
+        CancellationToken ct)
     {
-        var list = await FetchAsyncCore([pk], includeVector, ct).ConfigureAwait(false);
+        var list = await FetchAsyncCore([pk], outputFields, includeVector, ct).ConfigureAwait(false);
         return list.Count > 0 ? list[0] : null;
     }
 
     public ValueTask<IReadOnlyList<ZVecDoc>> FetchAsync(
         IReadOnlyList<string> pks,
         bool includeVector = false,
+        CancellationToken ct = default) =>
+        FetchAsync(pks, outputFields: null, includeVector, ct);
+
+    /// <summary>
+    /// Asynchronously fetches documents by primary key with an optional scalar-field projection.
+    /// </summary>
+    public ValueTask<IReadOnlyList<ZVecDoc>> FetchAsync(
+        IReadOnlyList<string> pks,
+        IReadOnlyList<string>? outputFields,
+        bool includeVector = false,
         CancellationToken ct = default)
     {
         _ctx.ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(pks);
+        ValidateOutputFields(outputFields, ZVecDefaults.Errors.OutputFieldsEmptyOnFetch, nameof(outputFields));
         ct.ThrowIfCancellationRequested();
         if (pks.Count == 0) return new ValueTask<IReadOnlyList<ZVecDoc>>([]);
         if (!_ctx.Gate.NeedsAsyncWaitForRead)
         {
-            if (pks is string[] arr) return new ValueTask<IReadOnlyList<ZVecDoc>>(Fetch(arr, includeVector));
-            return new ValueTask<IReadOnlyList<ZVecDoc>>(Fetch(pks.ToArray(), includeVector));
+            if (pks is string[] arr) return new ValueTask<IReadOnlyList<ZVecDoc>>(Fetch(arr, outputFields, includeVector));
+            return new ValueTask<IReadOnlyList<ZVecDoc>>(Fetch(pks.ToArray(), outputFields, includeVector));
         }
 
         var copy = pks is string[] a ? a : pks.ToArray();
-        return FetchAsyncCore(copy, includeVector, ct);
+        return FetchAsyncCore(copy, outputFields, includeVector, ct);
     }
 
     private async ValueTask<IReadOnlyList<ZVecDoc>> FetchAsyncCore(
         string[] pks,
+        IReadOnlyList<string>? outputFields,
         bool includeVector,
         CancellationToken ct)
     {
         await _ctx.Gate.EnterReadAsync(ct).ConfigureAwait(false);
         try
         {
-            return FetchCore(pks, includeVector);
+            return FetchCore(pks, includeVector, outputFields);
         }
         finally
         {
@@ -166,7 +214,8 @@ internal sealed class CollectionReadOps
                 FieldName = query.FieldName,
                 Vector = dense,
                 Fts = query.Fts,
-                QueryParams = query.QueryParams
+                QueryParams = query.QueryParams,
+                OutputFields = query.OutputFields
             };
         }
 
@@ -177,7 +226,8 @@ internal sealed class CollectionReadOps
                 FieldName = query.FieldName,
                 SparseVector = sparse,
                 Fts = query.Fts,
-                QueryParams = query.QueryParams
+                QueryParams = query.QueryParams,
+                OutputFields = query.OutputFields
             };
         }
 
@@ -194,10 +244,11 @@ internal sealed class CollectionReadOps
     {
         _ctx.ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(query);
+        ValidateSingleQueryOutputFields(query);
 
         query = PrepareQuery(query);
         if (RequiresMultiQuery(query))
-            return QueryPrepared([query], topk, reranker: null, filter, includeVector);
+            return QueryPrepared([query], topk, reranker: null, filter, includeVector, query.OutputFields);
 
         nint handle = _ctx.DangerousHandle;
         _ctx.Gate.EnterRead();
@@ -220,6 +271,7 @@ internal sealed class CollectionReadOps
     {
         _ctx.ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(query);
+        ValidateSingleQueryOutputFields(query);
         if (ct.IsCancellationRequested) return ValueTask.FromCanceled<IReadOnlyList<ZVecDoc>>(ct);
         if (!_ctx.Gate.NeedsAsyncWaitForRead && string.IsNullOrWhiteSpace(query.DocumentId))
         {
@@ -245,7 +297,7 @@ internal sealed class CollectionReadOps
     {
         query = await PrepareQueryAsync(query, ct).ConfigureAwait(false);
         if (RequiresMultiQuery(query))
-            return await QueryPreparedAsync([query], topk, reranker: null, filter, includeVector, ct).ConfigureAwait(false);
+            return await QueryPreparedAsync([query], topk, reranker: null, filter, includeVector, query.OutputFields, ct).ConfigureAwait(false);
 
         nint handle = _ctx.DangerousHandle;
         await _ctx.Gate.EnterReadAsync(ct).ConfigureAwait(false);
@@ -264,16 +316,36 @@ internal sealed class CollectionReadOps
         int topk = 10,
         ZVecReranker? reranker = null,
         string? filter = null,
-        bool includeVector = true)
+        bool includeVector = false) =>
+        Query(queries, outputFields: null, topk, reranker, filter, includeVector);
+
+    /// <summary>
+    /// Multi-query with an explicit top-level scalar-field projection.
+    /// </summary>
+    /// <remarks>
+    /// <paramref name="outputFields"/> <c>null</c> skips the native setter (all fields) unless every
+    /// sub-query carries the same non-null projection, which is then used. An empty list means
+    /// "0 scalar fields" (IDs + scores only) on multi-query. Sub-query projections that conflict
+    /// with each other or with <paramref name="outputFields"/> throw <see cref="ArgumentException"/>.
+    /// </remarks>
+    public IReadOnlyList<ZVecDoc> Query(
+        IReadOnlyList<ZVecQuery> queries,
+        IReadOnlyList<string>? outputFields,
+        int topk = 10,
+        ZVecReranker? reranker = null,
+        string? filter = null,
+        bool includeVector = false)
     {
         _ctx.ThrowIfDisposed();
         if (queries is null || queries.Count == 0) return [];
+
+        var resolvedOutputFields = ResolveMultiQueryOutputFields(queries, outputFields);
 
         var prepared = new ZVecQuery[queries.Count];
         for (int i = 0; i < queries.Count; i++)
             prepared[i] = PrepareQuery(queries[i]);
 
-        return QueryPrepared(prepared, topk, reranker, filter, includeVector);
+        return QueryPrepared(prepared, topk, reranker, filter, includeVector, resolvedOutputFields);
     }
 
     public ValueTask<IReadOnlyList<ZVecDoc>> QueryAsync(
@@ -281,13 +353,29 @@ internal sealed class CollectionReadOps
         int topk = 10,
         ZVecReranker? reranker = null,
         string? filter = null,
-        bool includeVector = true,
+        bool includeVector = false,
+        CancellationToken ct = default) =>
+        QueryAsync(queries, outputFields: null, topk, reranker, filter, includeVector, ct);
+
+    /// <summary>
+    /// Multi-query with an explicit top-level scalar-field projection (see the synchronous overload
+    /// for projection/conflict rules).
+    /// </summary>
+    public ValueTask<IReadOnlyList<ZVecDoc>> QueryAsync(
+        IReadOnlyList<ZVecQuery> queries,
+        IReadOnlyList<string>? outputFields,
+        int topk = 10,
+        ZVecReranker? reranker = null,
+        string? filter = null,
+        bool includeVector = false,
         CancellationToken ct = default)
     {
         _ctx.ThrowIfDisposed();
         if (queries is null || queries.Count == 0)
             return new ValueTask<IReadOnlyList<ZVecDoc>>([]);
         if (ct.IsCancellationRequested) return ValueTask.FromCanceled<IReadOnlyList<ZVecDoc>>(ct);
+
+        var resolvedOutputFields = ResolveMultiQueryOutputFields(queries, outputFields);
 
         bool needsPrepareAsync = false;
         for (int i = 0; i < queries.Count; i++)
@@ -303,7 +391,8 @@ internal sealed class CollectionReadOps
         {
             try
             {
-                return new ValueTask<IReadOnlyList<ZVecDoc>>(Query(queries, topk, reranker, filter, includeVector));
+                return new ValueTask<IReadOnlyList<ZVecDoc>>(
+                    Query(queries, resolvedOutputFields, topk, reranker, filter, includeVector));
             }
             catch (Exception ex)
             {
@@ -311,11 +400,12 @@ internal sealed class CollectionReadOps
             }
         }
 
-        return QueryMultiAsyncCore(queries, topk, reranker, filter, includeVector, ct);
+        return QueryMultiAsyncCore(queries, resolvedOutputFields, topk, reranker, filter, includeVector, ct);
     }
 
     private async ValueTask<IReadOnlyList<ZVecDoc>> QueryMultiAsyncCore(
         IReadOnlyList<ZVecQuery> queries,
+        IReadOnlyList<string>? outputFields,
         int topk,
         ZVecReranker? reranker,
         string? filter,
@@ -326,7 +416,7 @@ internal sealed class CollectionReadOps
         for (int i = 0; i < queries.Count; i++)
             prepared[i] = await PrepareQueryAsync(queries[i], ct).ConfigureAwait(false);
 
-        return await QueryPreparedAsync(prepared, topk, reranker, filter, includeVector, ct).ConfigureAwait(false);
+        return await QueryPreparedAsync(prepared, topk, reranker, filter, includeVector, outputFields, ct).ConfigureAwait(false);
     }
 
     private IReadOnlyList<ZVecDoc> QueryPrepared(
@@ -334,13 +424,14 @@ internal sealed class CollectionReadOps
         int topk,
         ZVecReranker? reranker,
         string? filter,
-        bool includeVector)
+        bool includeVector,
+        IReadOnlyList<string>? outputFields)
     {
         nint handle = _ctx.DangerousHandle;
         _ctx.Gate.EnterRead();
         try
         {
-            return QueryMultiCore(handle, prepared, topk, reranker, filter, includeVector);
+            return QueryMultiCore(handle, prepared, topk, reranker, filter, includeVector, outputFields);
         }
         finally
         {
@@ -354,13 +445,14 @@ internal sealed class CollectionReadOps
         ZVecReranker? reranker,
         string? filter,
         bool includeVector,
+        IReadOnlyList<string>? outputFields,
         CancellationToken ct)
     {
         nint handle = _ctx.DangerousHandle;
         await _ctx.Gate.EnterReadAsync(ct).ConfigureAwait(false);
         try
         {
-            return QueryMultiCore(handle, prepared, topk, reranker, filter, includeVector);
+            return QueryMultiCore(handle, prepared, topk, reranker, filter, includeVector, outputFields);
         }
         finally
         {
@@ -393,9 +485,11 @@ internal sealed class CollectionReadOps
         int topk,
         ZVecReranker? reranker,
         string? filter,
-        bool includeVector)
+        bool includeVector,
+        IReadOnlyList<string>? outputFields)
     {
-        using var builder = new NativeMultiQueryBuilder(prepared, topk, reranker, filter);
+        using var builder = new NativeMultiQueryBuilder(
+            prepared, topk, reranker, filter, includeVector, outputFields);
         int rc = NativeMethods.zvec_collection_multi_query(
             handle,
             builder.Handle,
@@ -404,6 +498,173 @@ internal sealed class CollectionReadOps
 
         ZVecError.ThrowIfFailed((ZVecErrorCode)rc, nameof(Query));
         return _ctx.UnmarshalDocs(resultsPtr, resultCount, includeVector);
+    }
+
+    /// <summary>
+    /// Executes a grouped vector search. Native owns every group's documents and grouping value;
+    /// this method copies them and frees the group array exactly once.
+    /// </summary>
+    public IReadOnlyList<ZVecGroupResult> QueryGroupBy(ZVecGroupByQuery groupQuery)
+    {
+        _ctx.ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(groupQuery);
+
+        nint handle = _ctx.DangerousHandle;
+        _ctx.Gate.EnterRead();
+        try
+        {
+            return QueryGroupByCore(handle, groupQuery);
+        }
+        finally
+        {
+            _ctx.Gate.ExitRead();
+        }
+    }
+
+    public ValueTask<IReadOnlyList<ZVecGroupResult>> QueryGroupByAsync(
+        ZVecGroupByQuery groupQuery,
+        CancellationToken ct = default)
+    {
+        _ctx.ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(groupQuery);
+        if (ct.IsCancellationRequested)
+            return ValueTask.FromCanceled<IReadOnlyList<ZVecGroupResult>>(ct);
+
+        if (!_ctx.Gate.NeedsAsyncWaitForRead)
+        {
+            try
+            {
+                return new ValueTask<IReadOnlyList<ZVecGroupResult>>(QueryGroupBy(groupQuery));
+            }
+            catch (Exception ex)
+            {
+                return ValueTask.FromException<IReadOnlyList<ZVecGroupResult>>(ex);
+            }
+        }
+
+        return QueryGroupByAsyncCore(groupQuery, ct);
+    }
+
+    private async ValueTask<IReadOnlyList<ZVecGroupResult>> QueryGroupByAsyncCore(
+        ZVecGroupByQuery groupQuery,
+        CancellationToken ct)
+    {
+        nint handle = _ctx.DangerousHandle;
+        await _ctx.Gate.EnterReadAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return QueryGroupByCore(handle, groupQuery);
+        }
+        finally
+        {
+            _ctx.Gate.ExitRead();
+        }
+    }
+
+    private IReadOnlyList<ZVecGroupResult> QueryGroupByCore(nint handle, ZVecGroupByQuery groupQuery)
+    {
+        using var builder = new NativeGroupByQueryBuilder(groupQuery);
+
+        int rc = NativeMethods.zvec_collection_group_by_query(
+            handle,
+            builder.Handle,
+            out nint resultsPtr,
+            out nuint resultCount);
+
+        try
+        {
+            ZVecError.ThrowIfFailed((ZVecErrorCode)rc, nameof(QueryGroupBy));
+            return UnmarshalGroupResults(resultsPtr, resultCount, groupQuery.IncludeVector);
+        }
+        finally
+        {
+            // Single free for the whole array: this frees every group's grouping value and docs.
+            // Documents were copied by UnmarshalDocsBorrowed (never zvec_docs_free per group).
+            NativeMethods.zvec_group_results_free(resultsPtr, resultCount);
+        }
+    }
+
+    private unsafe IReadOnlyList<ZVecGroupResult> UnmarshalGroupResults(
+        nint resultsPtr,
+        nuint count,
+        bool includeVector)
+    {
+        if (resultsPtr == IntPtr.Zero || count == 0) return [];
+
+        int structSize = Marshal.SizeOf<NativeGroupResult>();
+        var groups = new List<ZVecGroupResult>((int)count);
+        for (int i = 0; i < (int)count; i++)
+        {
+            var native = Marshal.PtrToStructure<NativeGroupResult>(IntPtr.Add(resultsPtr, i * structSize));
+            string groupByValue = native.GroupByValue != IntPtr.Zero
+                ? Marshal.PtrToStringUTF8(native.GroupByValue) ?? string.Empty
+                : string.Empty;
+
+            groups.Add(new ZVecGroupResult
+            {
+                GroupByValue = groupByValue,
+                Docs = _ctx.UnmarshalDocsBorrowed(native.Docs, native.DocCount, includeVector)
+            });
+        }
+
+        return groups;
+    }
+
+    private static void ValidateOutputFields(
+        IReadOnlyList<string>? outputFields,
+        string error,
+        string paramName)
+    {
+        if (outputFields is { Count: 0 })
+            throw new ArgumentException(error, paramName);
+    }
+
+    private static void ValidateSingleQueryOutputFields(ZVecQuery query)
+    {
+        if (query.OutputFields is { Count: 0 })
+            throw new ArgumentException(ZVecDefaults.Errors.OutputFieldsEmptyOnQuery, nameof(query));
+    }
+
+    private static IReadOnlyList<string>? ResolveMultiQueryOutputFields(
+        IReadOnlyList<ZVecQuery> queries,
+        IReadOnlyList<string>? outputFields)
+    {
+        // An explicit top-level projection wins; per-sub-query OutputFields are only consulted
+        // when the caller did not pass one (they are metadata, not forwarded per sub-query).
+        if (outputFields is not null)
+            return outputFields;
+
+        IReadOnlyList<string>? resolved = null;
+        foreach (var query in queries)
+        {
+            var subFields = query.OutputFields;
+            if (subFields is null)
+                continue;
+
+            if (resolved is null)
+            {
+                resolved = subFields;
+                continue;
+            }
+
+            if (!SequenceEqual(resolved, subFields))
+                throw new ArgumentException(ZVecDefaults.Errors.OutputFieldsConflictInMultiQuery, nameof(outputFields));
+        }
+
+        return resolved;
+    }
+
+    private static bool SequenceEqual(IReadOnlyList<string> left, IReadOnlyList<string> right)
+    {
+        if (ReferenceEquals(left, right)) return true;
+        if (left.Count != right.Count) return false;
+        for (int i = 0; i < left.Count; i++)
+        {
+            if (!string.Equals(left[i], right[i], StringComparison.Ordinal))
+                return false;
+        }
+
+        return true;
     }
 
     private ZVecCollectionStats GetStatsCore(nint handle)
@@ -441,9 +702,14 @@ internal sealed class CollectionReadOps
     private static bool RequiresMultiQuery(ZVecQuery query) =>
         query.SparseVector is { Count: > 0 };
 
-    private unsafe IReadOnlyList<ZVecDoc> FetchCore(ReadOnlySpan<string> pks, bool includeVector)
+    private unsafe IReadOnlyList<ZVecDoc> FetchCore(
+        ReadOnlySpan<string> pks,
+        bool includeVector,
+        IReadOnlyList<string>? outputFields)
     {
         nint handle = _ctx.DangerousHandle;
+        using var fieldArray = outputFields is not null ? new NativeUtf8StringArray(outputFields) : null;
+
         var utf8Pks = new byte[pks.Length][];
         nint[] ptrs = new nint[pks.Length];
         var handles = new GCHandle[pks.Length];
@@ -460,7 +726,14 @@ internal sealed class CollectionReadOps
             fixed (nint* p = ptrs)
             {
                 var rc = NativeMethods.zvec_collection_fetch(
-                    handle, (nint)p, (nuint)pks.Length, IntPtr.Zero, 0, includeVector, out nint docsPtr, out nuint docsCount);
+                    handle,
+                    (nint)p,
+                    (nuint)pks.Length,
+                    fieldArray?.Pointer ?? IntPtr.Zero,
+                    fieldArray?.Count ?? 0,
+                    includeVector,
+                    out nint docsPtr,
+                    out nuint docsCount);
                 ZVecError.ThrowIfFailed((ZVecErrorCode)rc, nameof(Fetch));
                 return _ctx.UnmarshalDocs(docsPtr, docsCount, includeVector);
             }

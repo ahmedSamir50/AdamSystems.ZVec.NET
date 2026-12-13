@@ -25,9 +25,14 @@ internal sealed class RecordingCollection : IZvecCollection
     public List<(string Column, ZVecIndexParam Param)> CreatedIndexes { get; } = [];
     public List<string> DroppedIndexes { get; } = [];
     public int OptimizeCalls { get; private set; }
+    public int FlushCalls { get; private set; }
+    public List<ZVecGroupByQuery> GroupByQueries { get; } = [];
+    public List<(IReadOnlyList<string>? OutputFields, bool IncludeVector)> FetchProjections { get; } = [];
+    public List<(IReadOnlyList<string>? OutputFields, int Topk, bool IncludeVector)> MultiQueries { get; } = [];
 
     public ZVecDoc? FetchResult { get; set; }
     public IReadOnlyList<ZVecDoc> QueryResult { get; set; } = [];
+    public IReadOnlyList<ZVecGroupResult> GroupByResult { get; set; } = [];
 
     public void Dispose() { }
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
@@ -171,21 +176,39 @@ internal sealed class RecordingCollection : IZvecCollection
         return new ValueTask<ZVecStatus>(DeleteByFilter(filter));
     }
 
-    public ZVecDoc? Fetch(string pk, bool includeVector = false) => FetchResult;
+    public ZVecDoc? Fetch(string pk, bool includeVector = false) => Fetch(pk, outputFields: null, includeVector);
+
+    public ZVecDoc? Fetch(string pk, IReadOnlyList<string>? outputFields, bool includeVector = false)
+    {
+        FetchProjections.Add((outputFields, includeVector));
+        return FetchResult;
+    }
 
     public IReadOnlyList<ZVecDoc> Fetch(ReadOnlySpan<string> pks, bool includeVector = false)
-        => FetchResult is null ? [] : [FetchResult];
+        => Fetch(pks, outputFields: null, includeVector);
+
+    public IReadOnlyList<ZVecDoc> Fetch(ReadOnlySpan<string> pks, IReadOnlyList<string>? outputFields, bool includeVector = false)
+    {
+        FetchProjections.Add((outputFields, includeVector));
+        return FetchResult is null ? [] : [FetchResult];
+    }
 
     public ValueTask<ZVecDoc?> FetchAsync(string pk, bool includeVector = false, CancellationToken ct = default)
+        => FetchAsync(pk, outputFields: null, includeVector, ct);
+
+    public ValueTask<ZVecDoc?> FetchAsync(string pk, IReadOnlyList<string>? outputFields, bool includeVector = false, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        return new ValueTask<ZVecDoc?>(Fetch(pk, includeVector));
+        return new ValueTask<ZVecDoc?>(Fetch(pk, outputFields, includeVector));
     }
 
     public ValueTask<IReadOnlyList<ZVecDoc>> FetchAsync(IReadOnlyList<string> pks, bool includeVector = false, CancellationToken ct = default)
+        => FetchAsync(pks, outputFields: null, includeVector, ct);
+
+    public ValueTask<IReadOnlyList<ZVecDoc>> FetchAsync(IReadOnlyList<string> pks, IReadOnlyList<string>? outputFields, bool includeVector = false, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        return new ValueTask<IReadOnlyList<ZVecDoc>>(Fetch(pks.ToArray(), includeVector));
+        return new ValueTask<IReadOnlyList<ZVecDoc>>(Fetch(pks.ToArray(), outputFields, includeVector));
     }
 
     public IReadOnlyList<ZVecDoc> Query(ZVecQuery query, int topk = 10, string? filter = null, bool includeVector = true)
@@ -197,11 +220,17 @@ internal sealed class RecordingCollection : IZvecCollection
     public IReadOnlyList<ZVecDoc> Query(ZVecQuery query, int topk, ZVecFilterBuilder filter, bool includeVector = true)
         => Query(query, topk, filter.Build(), includeVector);
 
-    public IReadOnlyList<ZVecDoc> Query(IReadOnlyList<ZVecQuery> queries, int topk = 10, ZVecReranker? reranker = null, string? filter = null, bool includeVector = true)
-        => QueryResult;
+    public IReadOnlyList<ZVecDoc> Query(IReadOnlyList<ZVecQuery> queries, int topk = 10, ZVecReranker? reranker = null, string? filter = null, bool includeVector = false)
+        => Query(queries, outputFields: null, topk, reranker, filter, includeVector);
 
-    public IReadOnlyList<ZVecDoc> Query(IReadOnlyList<ZVecQuery> queries, int topk, ZVecReranker? reranker, ZVecFilterBuilder filter, bool includeVector = true)
-        => QueryResult;
+    public IReadOnlyList<ZVecDoc> Query(IReadOnlyList<ZVecQuery> queries, IReadOnlyList<string>? outputFields, int topk = 10, ZVecReranker? reranker = null, string? filter = null, bool includeVector = false)
+    {
+        MultiQueries.Add((outputFields, topk, includeVector));
+        return QueryResult;
+    }
+
+    public IReadOnlyList<ZVecDoc> Query(IReadOnlyList<ZVecQuery> queries, int topk, ZVecReranker? reranker, ZVecFilterBuilder filter, bool includeVector = false)
+        => Query(queries, outputFields: null, topk, reranker, filter.Build(), includeVector);
 
     public ValueTask<IReadOnlyList<ZVecDoc>> QueryAsync(ZVecQuery query, int topk = 10, string? filter = null, bool includeVector = true, CancellationToken ct = default)
     {
@@ -212,23 +241,32 @@ internal sealed class RecordingCollection : IZvecCollection
     public ValueTask<IReadOnlyList<ZVecDoc>> QueryAsync(ZVecQuery query, int topk, ZVecFilterBuilder filter, bool includeVector = true, CancellationToken ct = default)
         => QueryAsync(query, topk, filter.Build(), includeVector, ct);
 
-    public ValueTask<IReadOnlyList<ZVecDoc>> QueryAsync(IReadOnlyList<ZVecQuery> queries, int topk = 10, ZVecReranker? reranker = null, string? filter = null, bool includeVector = true, CancellationToken ct = default)
+    public ValueTask<IReadOnlyList<ZVecDoc>> QueryAsync(IReadOnlyList<ZVecQuery> queries, int topk = 10, ZVecReranker? reranker = null, string? filter = null, bool includeVector = false, CancellationToken ct = default)
+        => QueryAsync(queries, outputFields: null, topk, reranker, filter, includeVector, ct);
+
+    public ValueTask<IReadOnlyList<ZVecDoc>> QueryAsync(IReadOnlyList<ZVecQuery> queries, IReadOnlyList<string>? outputFields, int topk = 10, ZVecReranker? reranker = null, string? filter = null, bool includeVector = false, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        return new ValueTask<IReadOnlyList<ZVecDoc>>(QueryResult);
+        return new ValueTask<IReadOnlyList<ZVecDoc>>(Query(queries, outputFields, topk, reranker, filter, includeVector));
     }
 
-    public ValueTask<IReadOnlyList<ZVecDoc>> QueryAsync(IReadOnlyList<ZVecQuery> queries, int topk, ZVecReranker? reranker, ZVecFilterBuilder filter, bool includeVector = true, CancellationToken ct = default)
+    public ValueTask<IReadOnlyList<ZVecDoc>> QueryAsync(IReadOnlyList<ZVecQuery> queries, int topk, ZVecReranker? reranker, ZVecFilterBuilder filter, bool includeVector = false, CancellationToken ct = default)
         => QueryAsync(queries, topk, reranker, filter.Build(), includeVector, ct);
 
     public ZVecDocIterator Iterate(ZVecIterateOptions? options = null) =>
         throw new NotSupportedException("RecordingCollection does not simulate iteration.");
 
-#pragma warning disable CS0618
-    public IReadOnlyList<ZVecDoc> QueryGroupBy(ZVecGroupByQuery groupQuery) => throw new NotSupportedException();
-    public ValueTask<IReadOnlyList<ZVecDoc>> QueryGroupByAsync(ZVecGroupByQuery groupQuery, CancellationToken ct = default)
-        => throw new NotSupportedException();
-#pragma warning restore CS0618
+    public IReadOnlyList<ZVecGroupResult> QueryGroupBy(ZVecGroupByQuery groupQuery)
+    {
+        GroupByQueries.Add(groupQuery);
+        return GroupByResult;
+    }
+
+    public ValueTask<IReadOnlyList<ZVecGroupResult>> QueryGroupByAsync(ZVecGroupByQuery groupQuery, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        return new ValueTask<IReadOnlyList<ZVecGroupResult>>(QueryGroupBy(groupQuery));
+    }
 
     public void AddColumn(ZVecFieldSchema field, string? defaultExpression = null) => AddedColumns.Add(field);
     public void DropColumn(string columnName) => DroppedColumns.Add(columnName);
@@ -237,6 +275,7 @@ internal sealed class RecordingCollection : IZvecCollection
     public void CreateIndex(string columnName, ZVecIndexParam indexParam) => CreatedIndexes.Add((columnName, indexParam));
     public void DropIndex(string columnName) => DroppedIndexes.Add(columnName);
     public void Optimize() => OptimizeCalls++;
+    public void Flush() => FlushCalls++;
 
     public ValueTask AddColumnAsync(ZVecFieldSchema field, string? defaultExpression = null, CancellationToken ct = default)
     {
@@ -277,6 +316,13 @@ internal sealed class RecordingCollection : IZvecCollection
     {
         ct.ThrowIfCancellationRequested();
         Optimize();
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask FlushAsync(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        Flush();
         return ValueTask.CompletedTask;
     }
 

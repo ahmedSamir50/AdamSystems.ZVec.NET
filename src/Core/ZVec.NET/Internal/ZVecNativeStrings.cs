@@ -20,6 +20,8 @@ internal static class ZVecNativeStrings
         ZVecFtsTokenFilter.Lowercase => "lowercase",
         ZVecFtsTokenFilter.AsciiFolding => "ascii_folding",
         ZVecFtsTokenFilter.Stemmer => "stemmer",
+        // zvec 0.9.0 code-identifier filter. Must precede "lowercase" in the filter list.
+        ZVecFtsTokenFilter.Code => "code",
         _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
     };
 

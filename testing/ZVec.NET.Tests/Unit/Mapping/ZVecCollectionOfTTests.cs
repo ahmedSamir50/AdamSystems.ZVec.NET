@@ -131,6 +131,78 @@ public class ZVecCollectionOfTTests
     }
 
     [Fact]
+    public void GroupBy_MapsGroupsAndHits_AndForwardsQuery()
+    {
+        var doc = ZVecMapper.ToDoc(SampleProduct());
+        doc = new ZVecDoc
+        {
+            Id = doc.Id,
+            Score = 0.75f,
+            Fields = doc.Fields,
+            DenseVectors = doc.DenseVectors,
+            SparseVectors = doc.SparseVectors
+        };
+        var inner = new RecordingCollection
+        {
+            Schema = SchemaMatchingProduct(),
+            GroupByResult =
+            [
+                new ZVecGroupResult
+                {
+                    GroupByValue = "fiction",
+                    Docs = [doc]
+                }
+            ]
+        };
+        var typed = new ZVecCollection<Product>(inner);
+
+        var groups = typed.QueryGroupBy(new ZVecGroupByQuery
+        {
+            Query = new ZVecQuery { FieldName = "Embedding", Vector = new float[] { 0.1f, 0.2f, 0.3f, 0.4f } },
+            GroupByField = "Category",
+            IncludeVector = false
+        });
+
+        groups.Should().ContainSingle();
+        groups[0].GroupByValue.Should().Be("fiction");
+        groups[0].Hits.Should().ContainSingle();
+        groups[0].Hits[0].Record.Id.Should().Be("p1");
+        groups[0].Hits[0].Score.Should().Be(0.75f);
+        inner.GroupByQueries.Should().ContainSingle()
+            .Which.GroupByField.Should().Be("Category");
+    }
+
+    [Fact]
+    public async Task GroupByAsync_And_Flush_ForwardToInner()
+    {
+        var inner = new RecordingCollection
+        {
+            Schema = SchemaMatchingProduct(),
+            GroupByResult =
+            [
+                new ZVecGroupResult
+                {
+                    GroupByValue = "fiction",
+                    Docs = [ZVecMapper.ToDoc(SampleProduct())]
+                }
+            ]
+        };
+        var typed = new ZVecCollection<Product>(inner);
+
+        var groups = await typed.QueryGroupByAsync(new ZVecGroupByQuery
+        {
+            Query = new ZVecQuery { FieldName = "Embedding", Vector = new float[] { 0.1f, 0.2f, 0.3f, 0.4f } },
+            GroupByField = "Category"
+        });
+
+        groups.Should().ContainSingle().Which.GroupByValue.Should().Be("fiction");
+
+        typed.Flush();
+        await typed.FlushAsync();
+        inner.FlushCalls.Should().Be(2);
+    }
+
+    [Fact]
     public void EnsureSchema_AddsMissingNumericField()
     {
         var inner = new RecordingCollection { Schema = SchemaMatchingProductWithoutYear() };

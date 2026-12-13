@@ -72,5 +72,13 @@ public class ZVecQueryTests
         g.GroupSize.Should().Be(ZVecDefaults.Query.GroupSize);
         g.Topk.Should().Be(ZVecDefaults.Query.Topk);
         g.Filter.Should().BeNull();
+        g.OutputFields.Should().BeNull();
+        g.IncludeVector.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ZVecQuery_OutputFields_DefaultsToNull()
+    {
+        new ZVecQuery { FieldName = "embedding" }.OutputFields.Should().BeNull();
     }
 }

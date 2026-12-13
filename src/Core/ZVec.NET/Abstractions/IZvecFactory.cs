@@ -89,4 +89,14 @@ public interface IZvecFactory : IAsyncDisposable, IDisposable
     /// Returns required ABI metadata and, when the native library is loaded, the discovered version.
     /// </summary>
     ZVecNativeAbiInfo GetAbiInfo();
+
+    /// <summary>
+    /// Returns the DiskANN I/O backend selected by the native library for this process.
+    /// </summary>
+    /// <remarks>
+    /// Calls <c>zvec_get_io_backend_type</c>, <c>zvec_get_io_backend_type_name</c>, and
+    /// <c>zvec_get_io_backend_description</c>. The two strings are thread-local native buffers, so
+    /// the SDK copies them into managed strings immediately. Requires the factory to be initialized.
+    /// </remarks>
+    ZVecIoBackendInfo GetIoBackendInfo();
 }

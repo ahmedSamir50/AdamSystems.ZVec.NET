@@ -26,6 +26,12 @@ public sealed class ZVecHnswQueryParams : ZVecQueryParams
 }
 
 /// <summary>IVF index search parameters.</summary>
+/// <remarks>
+/// <see cref="Radius"/> and <see cref="IsLinear"/> map to
+/// <c>zvec_query_params_ivf_set_radius</c> / <c>zvec_query_params_ivf_set_is_linear</c> (the C
+/// constructor does not take them). <see cref="ScaleFactor"/> is applied after create via
+/// <c>zvec_query_params_ivf_set_scale_factor</c>.
+/// </remarks>
 public sealed class ZVecIvfQueryParams : ZVecQueryParams
 {
     /// <summary>Number of cluster lists to probe during search.</summary>
@@ -96,7 +102,17 @@ public sealed class ZVecVamanaQueryParams : ZVecQueryParams
 }
 
 /// <summary>DiskANN index search parameters.</summary>
-/// <remarks>DiskANN indexes are supported on Linux and macOS ARM64 only.</remarks>
+/// <remarks>
+/// <para>
+/// Supported on every 64-bit Windows, Linux, macOS, Android, and iOS target (x64 or ARM64).
+/// </para>
+/// <para>
+/// <see cref="ListSize"/>, <see cref="Radius"/>, <see cref="IsLinear"/>, and
+/// <see cref="IsUsingRefiner"/> are exported by the zvec <c>v0.9.0</c> C API and are bound here.
+/// <c>DiskAnnQueryParam.scale_factor</c> is <b>C++/Python-only</b> and is not exported by the
+/// <c>v0.9.0</c> C API, so it is intentionally absent.
+/// </para>
+/// </remarks>
 public sealed class ZVecDiskAnnQueryParams : ZVecQueryParams
 {
     /// <summary>Search frontier / list size. Default is <see cref="ZVecDefaults.Query.DiskAnnListSize"/>.</summary>
