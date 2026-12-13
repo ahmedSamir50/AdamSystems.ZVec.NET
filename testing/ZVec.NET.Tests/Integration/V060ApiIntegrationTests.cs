@@ -27,12 +27,12 @@ public class V060ApiIntegrationTests : IClassFixture<ZVecRealNativeFixture>, IDi
     }
 
     [Fact]
-    public void Native_Version_Is_At_Least_0_6_0()
+    public void Native_Version_Is_0_9()
     {
         var factory = EnsureFactory();
-        factory.GetNativeVersion().Should().MatchRegex(@"^v?0\.7(\.|$)");
+        factory.GetNativeVersion().Should().MatchRegex(@"^v?0\.9(\.|$)");
         NativeMethods.zvec_get_version_major().Should().Be(0);
-        NativeMethods.zvec_get_version_minor().Should().BeGreaterThanOrEqualTo(7);
+        NativeMethods.zvec_get_version_minor().Should().BeGreaterThanOrEqualTo(9);
     }
 
     [Fact]
@@ -218,6 +218,7 @@ public class V060ApiIntegrationTests : IClassFixture<ZVecRealNativeFixture>, IDi
             GroupByField = "category",
             GroupSize = 1,
             Topk = 2,
+            IncludeVector = false,
             Query = new ZVecQuery
             {
                 FieldName = "embedding",
@@ -225,7 +226,7 @@ public class V060ApiIntegrationTests : IClassFixture<ZVecRealNativeFixture>, IDi
             }
         };
 
-        using var builder = new NativeGroupByQueryBuilder(gq, includeVector: false);
+        using var builder = new NativeGroupByQueryBuilder(gq);
         builder.Handle.Should().NotBe(IntPtr.Zero);
     }
 

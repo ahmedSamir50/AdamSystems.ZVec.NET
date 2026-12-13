@@ -6,7 +6,7 @@ on:
   workflow_call:
     inputs:
       require_native:
-        description: Download desktop native artifact before tests (Pack CI)
+        description: Download the same-run native artifact before tests (Pack CI)
         type: boolean
         default: false
         required: false
@@ -30,9 +30,11 @@ jobs:
             rid: osx-arm64
 
     steps:
+      # The managed build never needs the C++ submodule: every native comes from a
+      # hash-pinned prebuilt archive (or the same-run Pack artifact).
       - uses: actions/checkout@v4
         with:
-          submodules: recursive
+          submodules: false
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -42,30 +44,51 @@ jobs:
             9.0.x
             10.0.x
 
-      # Pack passes require_native=true after desktop natives upload zvec-native-{rid}.
-      - name: Download native for this RID
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Pack path: fetch-natives (11 prebuilts) + natives-android-x64 ran first and
+      # uploaded zvec-native-{rid} for the same run.
+      - name: Download same-run native artifact
         if: ${{ inputs.require_native == true }}
         uses: actions/download-artifact@v4
         with:
           name: zvec-native-${{ matrix.rid }}
           path: _native_artifact
 
-      - name: Deploy native into runtimes/
+      - name: Deploy downloaded native (fail fast on empty)
         if: ${{ inputs.require_native == true }}
         shell: bash
         run: |
           set -euo pipefail
-          dest="src/Core/ZVec.NET/runtimes/${{ matrix.rid }}/native"
-          mkdir -p "$dest"
-          shopt -s nullglob
-          files=(_native_artifact/*)
-          if [ ${#files[@]} -eq 0 ]; then
-            echo "No native files in _native_artifact for ${{ matrix.rid }}" >&2
-            exit 1
-          fi
-          cp -f _native_artifact/* "$dest/"
-          echo "Deployed ${{ matrix.rid }}:"
-          ls -la "$dest"
+          bash build/ci/deploy-native-artifact.sh "${{ matrix.rid }}" _native_artifact
+
+      # Standalone PR/dispatch path: stage the host RID so integration tests run
+      # real native code instead of skipping.
+      - name: Fetch host native for standalone runs
+        if: ${{ inputs.require_native != true }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash build/ci/fetch-prebuilt-natives.sh --rids "${{ matrix.rid }}"
+
+      - name: Assert host native staged
+        shell: bash
+        run: |
+          set -euo pipefail
+          rid="${{ matrix.rid }}"
+          case "$rid" in
+            win-*) libname="zvec_c_api.dll" ;;
+            osx-*|iossimulator-*|ios-*|maccatalyst-*) libname="libzvec_c_api.dylib" ;;
+            *) libname="libzvec_c_api.so" ;;
+          esac
+          native="src/Core/ZVec.NET/runtimes/${rid}/native/${libname}"
+          test -f "$native"
+          size=$(wc -c < "$native" | tr -d ' ')
+          test "$size" -gt 1000000
+          echo "Host native OK: $native ($size bytes)"
 
       - name: Restore
         run: |
@@ -78,7 +101,6 @@ jobs:
           dotnet build testing/ZVec.NET.Tests/ZVec.NET.Tests.csproj -c Release --no-restore
 
       - name: Assert native in test output
-        if: ${{ inputs.require_native == true }}
         shell: bash
         run: |
           set -euo pipefail
@@ -108,7 +130,7 @@ jobs:
 
       - name: Test (unit + integration)
         env:
-          ZVEC_REQUIRE_NATIVE: ${{ inputs.require_native == true && '1' || '0' }}
+          ZVEC_REQUIRE_NATIVE: "1"
         shell: bash
         run: |
           set -euo pipefail
@@ -119,8 +141,6 @@ jobs:
           dotnet test testing/ZVec.NET.Tests/ZVec.NET.Tests.csproj \
             -c Release -f net8.0 --no-build \
             --logger "trx;LogFileName=test-net8.0.trx"
-        # Without require_native: integration Skip if RID binary missing.
-        # With require_native (Pack): RID must be in test output; detection failure fails the job.
 
       - name: Upload test results
         if: always()

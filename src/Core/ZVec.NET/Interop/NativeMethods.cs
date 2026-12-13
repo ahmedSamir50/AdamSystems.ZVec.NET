@@ -39,6 +39,38 @@ internal static partial class NativeMethods
     internal static partial int zvec_get_version_patch();
 
     // =========================================================================
+    // DiskANN I/O Backend Diagnostics
+    // =========================================================================
+
+    /// <summary>
+    /// Current DiskANN I/O backend (<c>zvec_io_backend_type_t</c>, a <c>uint32_t</c>).
+    /// </summary>
+    [LibraryImport(LibraryName)]
+    internal static partial uint zvec_get_io_backend_type();
+
+    /// <summary>
+    /// Human-readable backend name for <paramref name="type"/>.
+    /// </summary>
+    /// <remarks>
+    /// Returns a <b>thread-local</b> <c>const char*</c> valid only until the next call on this
+    /// thread. Copy it immediately with <see cref="Marshal.PtrToStringUTF8(IntPtr)"/>; never cache
+    /// the pointer.
+    /// </remarks>
+    [LibraryImport(LibraryName)]
+    internal static partial IntPtr zvec_get_io_backend_type_name(uint type);
+
+    /// <summary>
+    /// Human-readable description of the current backend.
+    /// </summary>
+    /// <remarks>
+    /// Returns a <b>thread-local</b> <c>const char*</c> valid only until the next call on this
+    /// thread. Copy it immediately with <see cref="Marshal.PtrToStringUTF8(IntPtr)"/>; never cache
+    /// the pointer.
+    /// </remarks>
+    [LibraryImport(LibraryName)]
+    internal static partial IntPtr zvec_get_io_backend_description();
+
+    // =========================================================================
     // Init & Error Retrieval
     // =========================================================================
 
@@ -127,6 +159,15 @@ internal static partial class NativeMethods
 
     [LibraryImport(LibraryName)]
     internal static partial ulong zvec_collection_schema_get_max_doc_count_per_segment(IntPtr schema);
+
+    /// <summary>
+    /// Sets the maximum document count per segment. Native validates
+    /// <c>[MAX_DOC_COUNT_PER_SEGMENT_MIN_THRESHOLD (1000), INT32_MAX]</c>.
+    /// </summary>
+    [LibraryImport(LibraryName)]
+    internal static partial int zvec_collection_schema_set_max_doc_count_per_segment(
+        IntPtr schema,
+        ulong maxDocCount);
 
     [LibraryImport(LibraryName)]
     internal static partial int zvec_collection_schema_get_forward_fields(
@@ -291,6 +332,18 @@ internal static partial class NativeMethods
         out IntPtr results,
         out nuint resultCount);
 
+    /// <summary>
+    /// Grouped vector search. <paramref name="results"/> is an owned
+    /// <c>zvec_group_result_t[]</c>; release it with <see cref="zvec_group_results_free"/>
+    /// (which frees each group's documents and grouping value).
+    /// </summary>
+    [LibraryImport(LibraryName)]
+    internal static partial int zvec_collection_group_by_query(
+        IntPtr collection,
+        IntPtr query, // zvec_group_by_vector_query_t*
+        out IntPtr results, // zvec_group_result_t**
+        out nuint resultCount);
+
     [LibraryImport(LibraryName)]
     internal static partial void zvec_multi_query_destroy(IntPtr query);
 
@@ -312,6 +365,27 @@ internal static partial class NativeMethods
     [LibraryImport(LibraryName)]
     internal static partial int zvec_multi_query_set_rerank_weighted(IntPtr query, IntPtr weights, nuint weightCount);
 
+    /// <summary>
+    /// Sets whether multi-query results include vector data.
+    /// </summary>
+    [LibraryImport(LibraryName)]
+    internal static partial int zvec_multi_query_set_include_vector(
+        IntPtr query,
+        [MarshalAs(UnmanagedType.U1)] bool include);
+
+    /// <summary>
+    /// Sets the scalar fields projected by a multi-query.
+    /// </summary>
+    /// <remarks>
+    /// Unlike single-query surfaces, the C API honours <c>fields != NULL &amp;&amp; count == 0</c>
+    /// as "0 scalar fields" (IDs + scores only).
+    /// </remarks>
+    [LibraryImport(LibraryName)]
+    internal static partial int zvec_multi_query_set_output_fields(
+        IntPtr query,
+        IntPtr fields, // const char**
+        nuint count);
+
     [LibraryImport(LibraryName)]
     internal static partial IntPtr zvec_sub_query_create();
 
@@ -332,6 +406,14 @@ internal static partial class NativeMethods
 
     [LibraryImport(LibraryName)]
     internal static partial void zvec_docs_free(IntPtr documents, nuint count);
+
+    /// <summary>
+    /// Frees a <c>zvec_group_result_t[]</c> returned by
+    /// <see cref="zvec_collection_group_by_query"/>. Frees every group's <c>group_by_value</c>
+    /// and every group's <c>docs</c> via <c>zvec_docs_free</c>.
+    /// </summary>
+    [LibraryImport(LibraryName)]
+    internal static partial void zvec_group_results_free(IntPtr results, nuint resultCount);
 
     // =========================================================================
     // DDL Operations
@@ -369,6 +451,13 @@ internal static partial class NativeMethods
     [LibraryImport(LibraryName)]
     internal static partial int zvec_collection_optimize(
         IntPtr collection);
+
+    /// <summary>
+    /// Flushes pending writes and WAL records to durable storage
+    /// (<c>zvec_collection_flush</c>).
+    /// </summary>
+    [LibraryImport(LibraryName)]
+    internal static partial int zvec_collection_flush(IntPtr collection);
 
     // =========================================================================
     // Doc Builder (zvec_doc_t)
@@ -459,6 +548,19 @@ internal static partial class NativeMethods
     internal static partial int zvec_vector_query_set_include_vector(
         IntPtr query,
         [MarshalAs(UnmanagedType.U1)] bool include);
+
+    /// <summary>
+    /// Sets the scalar fields projected by a single-vector query.
+    /// </summary>
+    /// <remarks>
+    /// The C API treats <c>null</c>/<c>count == 0</c> as <c>std::nullopt</c> (all fields), so an
+    /// empty projection cannot express "0 scalar fields" on this surface.
+    /// </remarks>
+    [LibraryImport(LibraryName)]
+    internal static partial int zvec_vector_query_set_output_fields(
+        IntPtr query,
+        IntPtr fields, // const char**
+        nuint count);
 
     [LibraryImport(LibraryName)]
     internal static partial int zvec_sub_query_set_sparse_vector(
@@ -688,6 +790,19 @@ internal static partial class NativeMethods
         IntPtr query,
         [MarshalAs(UnmanagedType.U1)] bool include);
 
+    /// <summary>
+    /// Sets the scalar fields projected by a group-by query.
+    /// </summary>
+    /// <remarks>
+    /// The C API treats <c>null</c>/<c>count == 0</c> as <c>std::nullopt</c> (all fields), so an
+    /// empty projection cannot express "0 scalar fields" on this surface.
+    /// </remarks>
+    [LibraryImport(LibraryName)]
+    internal static partial int zvec_group_by_vector_query_set_output_fields(
+        IntPtr query,
+        IntPtr fields, // const char**
+        nuint count);
+
     [LibraryImport(LibraryName)]
     internal static partial int zvec_group_by_vector_query_set_hnsw_params(IntPtr query, IntPtr hnswParams);
 
@@ -741,6 +856,27 @@ internal static partial class NativeMethods
     [LibraryImport(LibraryName)]
     internal static partial int zvec_index_params_set_quantize_type(IntPtr paramsPtr, int quantizeType);
 
+    /// <summary>
+    /// Sets the IVF PQ configuration (<c>zvec_index_params_set_quantizer_pq</c>).
+    /// </summary>
+    /// <remarks>
+    /// This replaces the whole <c>QuantizerParam</c>; it does <b>not</b> set the quantize type.
+    /// Always call <c>set_quantize_type(PQ)</c> first, and never call
+    /// <c>set_quantizer_enable_rotate</c> for PQ.
+    /// </remarks>
+    [LibraryImport(LibraryName)]
+    internal static partial int zvec_index_params_set_quantizer_pq(
+        IntPtr paramsPtr,
+        in NativePqQuantizerParams pq);
+
+    /// <summary>
+    /// Reads the IVF PQ configuration. Returns <c>INVALID_ARGUMENT</c> for null/non-IVF params.
+    /// </summary>
+    [LibraryImport(LibraryName)]
+    internal static partial int zvec_index_params_get_quantizer_pq(
+        IntPtr paramsPtr,
+        out NativePqQuantizerParams pq);
+
     [LibraryImport(LibraryName)]
     internal static partial int zvec_index_params_set_quantizer_enable_rotate(
         IntPtr paramsPtr,
@@ -748,6 +884,14 @@ internal static partial class NativeMethods
 
     [LibraryImport(LibraryName)]
     internal static partial int zvec_index_params_set_hnsw_params(IntPtr paramsPtr, int m, int efConstruction);
+
+    /// <summary>Reads HNSW M (<c>zvec_index_params_get_hnsw_m</c>). Returns 0 for non-HNSW params.</summary>
+    [LibraryImport(LibraryName)]
+    internal static partial int zvec_index_params_get_hnsw_m(IntPtr paramsPtr);
+
+    /// <summary>Reads HNSW ef_construction (<c>zvec_index_params_get_hnsw_ef_construction</c>).</summary>
+    [LibraryImport(LibraryName)]
+    internal static partial int zvec_index_params_get_hnsw_ef_construction(IntPtr paramsPtr);
 
     [LibraryImport(LibraryName)]
     internal static partial int zvec_index_params_set_vamana_params(
@@ -764,6 +908,17 @@ internal static partial class NativeMethods
     [LibraryImport(LibraryName)]
     internal static partial int zvec_index_params_set_ivf_params(IntPtr paramsPtr, int nList, int nIters, [MarshalAs(UnmanagedType.U1)] bool useSoar);
 
+    /// <summary>
+    /// Reads IVF build parameters (<c>zvec_index_params_get_ivf_params</c>): n_list, n_iters,
+    /// use_soar. Used to verify the managed defaults/aliases reach native state.
+    /// </summary>
+    [LibraryImport(LibraryName)]
+    internal static partial int zvec_index_params_get_ivf_params(
+        IntPtr paramsPtr,
+        out int nList,
+        out int nIters,
+        [MarshalAs(UnmanagedType.U1)] out bool useSoar);
+
     [LibraryImport(LibraryName)]
     internal static partial int zvec_index_params_set_ivf_rabitq_params(
         IntPtr paramsPtr,
@@ -776,8 +931,23 @@ internal static partial class NativeMethods
         IntPtr paramsPtr,
         [MarshalAs(UnmanagedType.U1)] bool twoPassBuild);
 
+    /// <summary>Reads Vamana <c>two_pass_build</c> (<c>zvec_index_params_get_vamana_two_pass_build</c>).</summary>
+    [LibraryImport(LibraryName)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    internal static partial bool zvec_index_params_get_vamana_two_pass_build(IntPtr paramsPtr);
+
     [LibraryImport(LibraryName)]
     internal static partial int zvec_index_params_set_invert_params(IntPtr paramsPtr, [MarshalAs(UnmanagedType.U1)] bool enableRangeOpt, [MarshalAs(UnmanagedType.U1)] bool enableWildcard);
+
+    /// <summary>
+    /// Reads invert parameters (<c>zvec_index_params_get_invert_params</c>): range optimization and
+    /// extended wildcard flags.
+    /// </summary>
+    [LibraryImport(LibraryName)]
+    internal static partial int zvec_index_params_get_invert_params(
+        IntPtr paramsPtr,
+        [MarshalAs(UnmanagedType.U1)] out bool enableRangeOpt,
+        [MarshalAs(UnmanagedType.U1)] out bool enableWildcard);
 
     [LibraryImport(LibraryName)]
     internal static partial int zvec_index_params_set_fts_params(

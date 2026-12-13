@@ -36,19 +36,20 @@ public class V070ApiIntegrationTests : IClassFixture<ZVecRealNativeFixture>, IDi
     }
 
     [Fact]
-    public void Native_Version_Minor_Is_7()
+    public void Native_Version_Minor_Is_9()
     {
         EnsureFactory();
-        NativeMethods.zvec_get_version_minor().Should().Be(7);
+        NativeMethods.zvec_get_version_minor().Should().Be(9);
     }
 
     [Fact]
     public void IvfRabitq_CreateInsertQuery_Succeeds()
     {
-        if (!OperatingSystem.IsLinux() ||
-            RuntimeInformation.ProcessArchitecture is not (Architecture.X64 or Architecture.Arm64))
+        if (!ZVecPlatformRequirements.IsRabitqSupported(
+                ZVecPlatformRequirements.CurrentOs,
+                ZVecPlatformRequirements.CurrentArchitecture))
         {
-            Assert.Skip("Upstream zvec 0.7.0 builds RaBitQ (IVF-RaBitQ) on Linux x86_64 only.");
+            Assert.Skip("RaBitQ is not built for this OS/architecture.");
         }
 
         var factory = EnsureFactory();
@@ -259,8 +260,7 @@ public class V070ApiIntegrationTests : IClassFixture<ZVecRealNativeFixture>, IDi
     }
 
     [Fact]
-#pragma warning disable CS0618
-    public void QueryGroupBy_Execute_Still_ThrowsNotSupported()
+    public void QueryGroupBy_Execute_ReturnsGroupsOrderedBySimilarity()
     {
         var factory = EnsureFactory();
         var path = _testPath + "_gb";
@@ -268,7 +268,7 @@ public class V070ApiIntegrationTests : IClassFixture<ZVecRealNativeFixture>, IDi
 
         var schema = new ZVecCollectionSchema
         {
-            Name = "group_by_blocked",
+            Name = "group_by",
             Vectors =
             [
                 new ZVecVectorSchema
@@ -278,27 +278,52 @@ public class V070ApiIntegrationTests : IClassFixture<ZVecRealNativeFixture>, IDi
                     Dimension = 4,
                     IndexParam = new ZVecFlatIndexParam()
                 }
+            ],
+            Fields =
+            [
+                new ZVecFieldSchema { Name = "category", DataType = ZVecDataType.String }
             ]
         };
 
         using var col = factory.CreateAndOpen(path, schema);
+
+        static ZVecDoc Doc(string id, string category, float[] vector) =>
+            ZVecDoc.Create(
+                id,
+                denseVectors: new Dictionary<string, ReadOnlyMemory<float>> { ["embedding"] = vector },
+                fields: new Dictionary<string, object> { ["category"] = category });
+
+        col.Insert(new[]
+        {
+            Doc("a1", "a", [1f, 0f, 0f, 0f]),
+            Doc("a2", "a", [0.9f, 0.1f, 0f, 0f]),
+            Doc("b1", "b", [0f, 1f, 0f, 0f])
+        }).IsSuccess.Should().BeTrue();
+
         var gq = new ZVecGroupByQuery
         {
             GroupByField = "category",
-            GroupSize = 1,
-            Topk = 1,
+            GroupSize = 2,
+            Topk = 2,
+            IncludeVector = false,
             Query = new ZVecQuery
             {
                 FieldName = "embedding",
-                Vector = new float[] { 0.1f, 0.2f, 0.3f, 0.4f }
+                Vector = new float[] { 1f, 0f, 0f, 0f }
             }
         };
 
-        var act = () => col.QueryGroupBy(gq);
-        act.Should().Throw<NotSupportedException>()
-            .WithMessage("*zvec_collection_group_by*");
+        var groups = col.QueryGroupBy(gq);
+
+        groups.Should().HaveCount(2);
+        groups.Select(g => g.GroupByValue).Should().BeEquivalentTo(["a", "b"]);
+        var a = groups.Single(g => g.GroupByValue == "a");
+        a.Docs.Should().HaveCount(2);
+        a.Docs[0].Id.Should().Be("a1");
+        a.Docs[0].DenseVectors.Should().BeEmpty();
+        groups.Single(g => g.GroupByValue == "b").Docs.Should().ContainSingle()
+            .Which.Id.Should().Be("b1");
     }
-#pragma warning restore CS0618
 
     public void Dispose()
     {

@@ -40,9 +40,10 @@ flowchart LR
 | Quantize enum | `ZVecQuantizeType` on index params |
 | Default | `ZVecDefaults.Hnsw.QuantizeType` / IVF / Flat / … = **Undefined** (no quantization) |
 | INT8/INT4 rotate | `EnableRotate` default **false** (`ZVecDefaults.Quantizer.EnableRotate`) |
-| HNSW-RaBitQ type | `ZVecHnswRabitqIndexParam` — defaults `M=16`, `EfConstruction=200`, `TotalBits=7`, `NumClusters=16` |
-| IVF-RaBitQ type | `ZVecIvfRabitqIndexParam` — defaults `Nlist=1024`, `TotalBits=7`, query `Nprobe=10` (zvec 0.7.0+) |
-| Platform gate | RaBitQ (HNSW + IVF): **x86_64 + AVX2 only** on managed SDK — throws on Arm. Upstream builds RaBitQ runtime on **Linux x86_64** only. |
+| PQ (IVF-only) | `ZVecDefaults.Pq` = `NumChunk=8`, `NumBits=8`, `EnableRotate=false`, `FastScan=false`, `OpqIter=5`, `OpqPqIter=4` |
+| HNSW-RaBitQ type | `ZVecHnswRabitqIndexParam` — defaults `M=16`, `EfConstruction=200` (**intentional divergence; upstream 50/500**), `TotalBits=7`, `NumClusters=16` |
+| IVF-RaBitQ type | `ZVecIvfRabitqIndexParam` — defaults `Nlist=1024`, `TotalBits=7`, query `Nprobe=10` |
+| Platform gate | RaBitQ (HNSW + IVF): Windows x64, Linux/macOS x64+ARM64, Android/iOS ARM64. Stubs elsewhere; managed SDK throws `PlatformNotSupportedException` before native. |
 | HNSW-RaBitQ C API create gap | Managed create throws `NotSupportedException` — see [Native API coverage](../reference/native-api-coverage.md) |
 
 ## See also

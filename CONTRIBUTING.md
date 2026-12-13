@@ -45,7 +45,7 @@ flowchart LR
   dev[development]
   mainNode[main]
   rel["release/1.0"]
-  tagNode["tag v1.0.0-beta.4"]
+  tagNode["tag v1.0.0-rc1"]
 
   feat --> dev
   dev -->|"PR merge"| mainNode
@@ -70,26 +70,29 @@ Naming: long-lived **`release/1.0`** (not one branch per patch). Patch/prereleas
 
 ### Critical: branch name ≠ NuGet version
 
-There is **no** git branch `release/1.0.0-beta.4+zvec.0.6.0`. Contributors never “pull the version string as a branch.”
+There is **no** git branch `release/1.0.0-rc1`. Contributors never “pull the version string as a branch.”
 
 | Concept | Example | Where it lives |
 |---------|---------|----------------|
 | Git branch (train) | `release/1.0` | Git |
-| Git tag (one ship) | `v1.0.0-beta.6` | Git (**no** `+` metadata in the tag name) |
-| NuGet / csproj Version | `1.0.0-beta.6+zvec.0.7.0` | `ZVec.NET.csproj` + README |
+| Git tag (one ship) | `v1.0.0-rc1` | Git |
+| NuGet / csproj Version | `1.0.0-rc1` | `ZVec.NET.csproj` + README |
+| ZVec native pin | `zvec 0.9.0` | `PackageReleaseNotes` + README |
 
-`+zvec.0.7.0` is **build metadata** (native pin), not a branch name. Do **not** put TFM or branch names into the version string.
+Do **not** append `+zvec.*` build metadata: it triggers NuGet.org’s SemVer 2.0 warning. Do **not** put TFM or branch names into the version string.
 
 ### Versions (current 1.0 train)
 
 | Piece | Value |
 |-------|--------|
-| ZVec C++ pin | `0.7.0` |
-| SDK SemVer | `1.0.0-beta.6` |
-| NuGet package | `1.0.0-beta.6+zvec.0.7.0` |
-| Current git tag | `v1.0.0-beta.6` (when published) |
+| ZVec C++ pin | `0.9.0` |
+| SDK SemVer | `1.0.0-rc1` |
+| NuGet package | `1.0.0-rc1` |
+| Current git tag | `v1.0.0-rc1` (when published) |
 
-**Upgrade:** consumers on ≤`1.0.0-beta.5.x` must move to beta.6 (ABI floor `0.7.0`). After publish, maintainers may optionally unlist or mark deprecated older betas on nuget.org — advise upgrade first; do not yank without notice.
+**Policy:** plain `1.0.0` / tag `v1.0.0` is reserved for upstream ZVec `1.0.0`. After that, SDK versions track upstream major.minor (`1.1.0`, `1.2.0`, …); SDK-only fixes use patch numbers (`1.1.1`, `1.1.2`, …).
+
+**Upgrade:** consumers on the `1.0.0-beta.*` train move to `1.0.0-rc1` (ABI floor `0.9.0`). After publish, maintainers may optionally unlist or mark deprecated older betas on nuget.org — advise upgrade first; do not yank without notice.
 
 ### Daily work vs ship/maintain
 
@@ -99,7 +102,7 @@ flowchart TB
   devel[development]
   mainDaily[main]
   rel10["release/1.0"]
-  t1["v1.0.0-beta.4"]
+  t1["v1.0.0-rc1"]
   hf[hotfix_branch]
   mainShip[main]
   develShip[development]
@@ -138,9 +141,9 @@ Bug in a published alpha/RTM on the 1.0 line:
 1. git fetch && git checkout release/1.0 && git pull
 2. git checkout -b hotfix/1.0-null-filter
 3. PR → release/1.0   (not → development)
-4. On release/1.0: bump Version in csproj (e.g. 1.0.0-beta.6+zvec.0.7.0)
+4. On release/1.0: bump Version in csproj (e.g. `1.0.0-rc1`; no `+zvec` metadata)
 5. **Local:** run `build/ci/simulate-pack.ps1` to green (Pack-parity; do not discover failures on remote Pack)
-6. Tag `v1.0.0-beta.4` on release/1.0 → **Publish NuGet** (reuses same-SHA green Pack, or Packs inline)
+6. Tag `v1.0.0-rc1` on release/1.0 → **Publish NuGet** (reuses same-SHA green Pack, or Packs inline)
 7. Merge release/1.0 → main, then main → development (so the fix is not lost)
 ```
 
@@ -160,14 +163,14 @@ There is **one** shared `development`. Each `release/X.Y` only receives:
 - **hotfix/** PRs aimed at that release line, plus
 - selective cherry-picks from `main` when you choose to back-port.
 
-There is **no** merge of “different development branches into different `release/X.x.x-alpha+zvec…` branches.”
+There is **no** merge of “different development branches into different `release/X.x.x-*` branches.”
 
 ### What Actions run where
 
 | Workflow | Runs on | Publishes to nuget.org? |
 |----------|---------|-------------------------|
 | `build-managed.yml` | **PRs** (+ manual dispatch) | No — core + tests only (not `samples/`) |
-| `build-native.yml` / `build-native-mobile.yml` | **PRs** with path filters (+ manual) | No |
+| `build-native-android-x64.yml` | Manual + `workflow_call` from Pack | No — source-builds the x86_64 Android RID |
 | `pack.yml` | **Manual** `workflow_dispatch` only (also called by Publish if needed) | No — natives → managed with RID artifacts → pack → consumer smoke |
 | `publish-nuget.yml` | tags `v*` + manual | **Yes** — nuget.org then GitHub Packages; commit must be on `release/*` |
 | `docs.yml` | push to `main` / `release/*` (+ manual) | No |
@@ -193,6 +196,42 @@ Contributors **never** configure nuget.org, Trusted Publishing, API keys, or Git
 7. Prove provenance: tag SHA == Pack `headSha` == nuspec `repository` commit (see `build/ci/verify-release-provenance.sh`). Sync `release/*` → `main` → `development`.
 
 Emergency `workflow_dispatch` with `source_run_id` still requires the **same SHA** and **success** — it cannot publish a different commit’s nupkg.
+
+### `1.0.0-rc1` release checklist (maintainer-only; prepared, not executed)
+
+All local gates are green. The steps below need repository/NuGet/Portal access and are **not** run by
+contributors or agents; they stay blocked until @ahmedSamir50 explicitly authorizes them.
+
+1. **Remote Pack (G8-09)** — on the release commit, Pack must produce **12/12 RIDs** (`android-x64`
+   is HARD and never soft):
+   ```bash
+   gh workflow run pack.yml --ref release/1.0
+   gh run list --workflow pack.yml --limit 1
+   gh run watch <pack_run_id>
+   ```
+   Expected: 11 prebuilt uploads + `natives-android-x64` NDK r26d build + managed `net8.0` green +
+   `NUPKG_CHECK_OK ... rids=12/12` + win/glibc/musl consumers `rc 0`.
+2. **Tag + publish (G8-10)** — only after Pack is green on the **same** SHA:
+   ```bash
+   git tag -a v1.0.0-rc1 -m "ZVec.NET 1.0.0-rc1 (native zvec 0.9.0)" <sha>
+   git push origin v1.0.0-rc1
+   ```
+   `publish-nuget.yml` reuses the same-SHA green Pack (or packs inline) and pushes to nuget.org then
+   GitHub Packages. **Do not create/push `v1.0.0`** — it is reserved for upstream ZVec 1.0.0.
+   Docs: `gh workflow run docs.yml --ref main -f version=1.0.0-rc1 -f update_latest=true`
+   (deploys mike `1.0.0-rc1` + `latest`).
+3. **Deprecate the beta train (G8-11)** — nuget.org **Portal → Manage Package → Deprecation**,
+   message pointing to `1.0.0-rc1`: `1.0.0-beta.2`, `1.0.0-beta.3`, `1.0.0-beta.3.1`,
+   `1.0.0-beta.3.2`, `1.0.0-beta.4`, `1.0.0-beta.5`, `1.0.0-beta.6`.
+4. **Provenance + branch sync (G8-12)**:
+   ```bash
+   bash build/ci/verify-release-provenance.sh v1.0.0-rc1 <pack_run_id>
+   git checkout main && git merge release/1.0 && git push origin main
+   git checkout development && git merge main && git push origin development
+   ```
+   Then notify Alibaba ZVec via an upstream issue/discussion
+   (https://github.com/alibaba/zvec/issues) linking the `v1.0.0-rc1` release and native pin `0.9.0`.
+   Owner: @ahmedSamir50.
 
 **Consumers of GitHub Packages (optional):** nuget.org remains the recommended install source. To restore from GitHub Packages instead, use a PAT with `read:packages` and a `nuget.config` such as:
 
@@ -251,5 +290,5 @@ Do not commit `docs/llms-full.txt` or the MkDocs `site/` output.
 8. **LINQ:** Apply LINQ to **results** only. Expression filters on `IZvecCollection<T>` translate to native filter strings — do **not** add a custom `IQueryable` provider over the engine.
 9. **Testing:** Run the `ZVec.NET.Tests` project. Unit tests cover pure managed logic (including Mapping / typed façade). Native-backed integration/memory tests use the real `zvec_c_api` binary and **Skip** when it is not available locally or on PR/push managed CI. **Pack CI** passes `require_native` so win-x64 / linux-x64 / osx-arm64 integration tests run against CI-built artifacts (failures fail the pipeline). `NativeLibraryResolver.SetMockLibrary` is reserved for missing-path / failure-path tests only. Typed ODM overhead: `TypedOdmOverheadBench` in `ZVec.NET.Benchmarks`.
 
-If you are unsure where to start, check the Issues tab for "good first 
+If you are unsure where to start, check the Issues tab for "good first
 issue" tags!

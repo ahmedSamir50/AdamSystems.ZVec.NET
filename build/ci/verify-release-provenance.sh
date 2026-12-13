@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Verify a release tag matches the Pack run that produced its nupkg (no secrets).
 # Usage:
-#   bash build/ci/verify-release-provenance.sh v1.0.0-beta.3.1 [pack_run_id]
+#   bash build/ci/verify-release-provenance.sh v1.0.0-rc1 [pack_run_id]
 # If pack_run_id is omitted, looks up the newest successful pack.yml run for the tag SHA.
 set -euo pipefail
 
-TAG="${1:?tag e.g. v1.0.0-beta.3.1}"
+TAG="${1:?tag e.g. v1.0.0-rc1}"
 PACK_RUN_ID="${2:-}"
 REPO="${GITHUB_REPOSITORY:-ahmedSamir50/AdamSystems.ZVec.NET}"
 

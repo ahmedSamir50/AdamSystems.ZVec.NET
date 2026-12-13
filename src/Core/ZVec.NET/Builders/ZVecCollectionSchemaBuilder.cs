@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using ZVec.NET.Internal;
 using ZVec.NET.Mapping;
 
 namespace ZVec.NET;
@@ -78,6 +79,12 @@ public sealed class ZVecCollectionSchemaBuilder
     public ZVecCollectionSchemaBuilder AddVector(ZVecVectorSchema vector)
     {
         ArgumentNullException.ThrowIfNull(vector);
+        if (vector.IndexParam is { } indexParam)
+        {
+            ZVecPqValidation.ThrowIfPqOnNonIvf(indexParam);
+            ZVecPqValidation.ValidateForDimension(vector.Dimension, indexParam);
+        }
+
         _vectors.Add(vector);
         return this;
     }
@@ -95,6 +102,12 @@ public sealed class ZVecCollectionSchemaBuilder
         if (dimension <= 0)
             throw new ArgumentException(ZVecDefaults.Errors.VectorDimensionMustBePositive, nameof(dimension));
 
+        if (index is not null)
+        {
+            ZVecPqValidation.ThrowIfPqOnNonIvf(index);
+            ZVecPqValidation.ValidateForDimension(dimension, index);
+        }
+
         _vectors.Add(new ZVecVectorSchema
         {
             Name = name,
@@ -108,10 +121,15 @@ public sealed class ZVecCollectionSchemaBuilder
     /// <summary>
     /// Overrides the default maximum document count per segment.
     /// </summary>
+    /// <remarks>
+    /// Native accepts <c>[1000, int.MaxValue]</c>
+    /// (<c>MAX_DOC_COUNT_PER_SEGMENT_MIN_THRESHOLD = 1000</c>, default <c>10_000_000</c>).
+    /// </remarks>
+    /// <exception cref="ArgumentException">The value is outside <c>[1000, int.MaxValue]</c>.</exception>
     public ZVecCollectionSchemaBuilder WithMaxDocCountPerSegment(int value)
     {
-        if (value <= 0)
-            throw new ArgumentException(ZVecDefaults.Errors.MaxDocCountPerSegmentMustBePositive, nameof(value));
+        if (value < ZVecDefaults.Collection.MinDocCountPerSegment)
+            throw new ArgumentException(ZVecDefaults.Errors.MaxDocCountPerSegmentOutOfRange, nameof(value));
 
         _maxDocCountPerSegment = value;
         return this;

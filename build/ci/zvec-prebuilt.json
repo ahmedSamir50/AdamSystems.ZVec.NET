@@ -1,0 +1,145 @@
+{
+  "zvecVersion": "0.9.0",
+  "releaseTag": "v0.9.0",
+  "releaseBaseUrl": "https://github.com/alibaba/zvec/releases/download/v0.9.0",
+  "cacheVersion": "v0.9.0",
+  "prebuiltRidCount": 11,
+  "nativeFileNames": [
+    "zvec_c_api.dll",
+    "libzvec_c_api.so",
+    "libzvec_c_api.dylib"
+  ],
+  "archives": {
+    "zvec-sdk-windows-amd64.zip": {
+      "format": "zip",
+      "size": 27629782,
+      "sha256": "9133bca703ed61d2d3a1578faae12286584898c18eb4220c40d429ce399e8c19"
+    },
+    "zvec-sdk-windows-arm64.zip": {
+      "format": "zip",
+      "size": 25244464,
+      "sha256": "17200580200b9b9b3aa755f09ca53f1488f15280ef1966a2becb3a1885aeba0c"
+    },
+    "zvec-sdk-linux-amd64.tar.gz": {
+      "format": "tar.gz",
+      "size": 44255902,
+      "sha256": "0cd86dc933617d0e7936f9119bbcba70bbe2462a840263ae97a8a65b651c1689"
+    },
+    "zvec-sdk-linux-arm64.tar.gz": {
+      "format": "tar.gz",
+      "size": 39009997,
+      "sha256": "70c33edbf4226153506e937d578f1165a98b968ba6278a6aed4ab4523fd9c519"
+    },
+    "zvec-sdk-linux-musl-amd64.tar.gz": {
+      "format": "tar.gz",
+      "size": 44992894,
+      "sha256": "fe29ff3d4c7d6ee1a71408decfc07661bcfde8eaccc22f9126e4387c06529fdd"
+    },
+    "zvec-sdk-linux-musl-arm64.tar.gz": {
+      "format": "tar.gz",
+      "size": 40389233,
+      "sha256": "8343032520068fded1117cb531716041adf1e40378e274a0db299b814b47f184"
+    },
+    "zvec-sdk-osx-amd64.tar.gz": {
+      "format": "tar.gz",
+      "size": 29974821,
+      "sha256": "7588311f544663babf14200bd95521e32474099d6d58ad88226c651d34a5d39f"
+    },
+    "zvec-sdk-osx-arm64.tar.gz": {
+      "format": "tar.gz",
+      "size": 26687173,
+      "sha256": "c2ebce22a65a4abe11b8e4003d746bfa88e4ba5f3f94b8f5675dea3c5e4482f8"
+    },
+    "zvec-sdk-android-arm64.tar.gz": {
+      "format": "tar.gz",
+      "size": 29998667,
+      "sha256": "e24f6a1c860f3a380c27168ef295326e0f643575e1bd93418318f43da3fc5c3f"
+    },
+    "zvec-sdk-ios.zip": {
+      "format": "zip",
+      "size": 52339469,
+      "sha256": "5c256345b47f9f989386c4898f063ee33dc64f2fc1ff14bd30e91a684c8647a6"
+    }
+  },
+  "rids": [
+    {
+      "rid": "win-x64",
+      "asset": "zvec-sdk-windows-amd64.zip",
+      "extractPath": "lib/zvec_c_api.dll",
+      "sha256": "9133bca703ed61d2d3a1578faae12286584898c18eb4220c40d429ce399e8c19"
+    },
+    {
+      "rid": "win-arm64",
+      "asset": "zvec-sdk-windows-arm64.zip",
+      "extractPath": "lib/zvec_c_api.dll",
+      "sha256": "17200580200b9b9b3aa755f09ca53f1488f15280ef1966a2becb3a1885aeba0c"
+    },
+    {
+      "rid": "linux-x64",
+      "asset": "zvec-sdk-linux-amd64.tar.gz",
+      "extractPath": "lib/libzvec_c_api.so",
+      "sha256": "0cd86dc933617d0e7936f9119bbcba70bbe2462a840263ae97a8a65b651c1689"
+    },
+    {
+      "rid": "linux-arm64",
+      "asset": "zvec-sdk-linux-arm64.tar.gz",
+      "extractPath": "lib/libzvec_c_api.so",
+      "sha256": "70c33edbf4226153506e937d578f1165a98b968ba6278a6aed4ab4523fd9c519"
+    },
+    {
+      "rid": "linux-musl-x64",
+      "asset": "zvec-sdk-linux-musl-amd64.tar.gz",
+      "extractPath": "lib/libzvec_c_api.so",
+      "sha256": "fe29ff3d4c7d6ee1a71408decfc07661bcfde8eaccc22f9126e4387c06529fdd"
+    },
+    {
+      "rid": "linux-musl-arm64",
+      "asset": "zvec-sdk-linux-musl-arm64.tar.gz",
+      "extractPath": "lib/libzvec_c_api.so",
+      "sha256": "8343032520068fded1117cb531716041adf1e40378e274a0db299b814b47f184"
+    },
+    {
+      "rid": "osx-x64",
+      "asset": "zvec-sdk-osx-amd64.tar.gz",
+      "extractPath": "lib/libzvec_c_api.dylib",
+      "sha256": "7588311f544663babf14200bd95521e32474099d6d58ad88226c651d34a5d39f"
+    },
+    {
+      "rid": "osx-arm64",
+      "asset": "zvec-sdk-osx-arm64.tar.gz",
+      "extractPath": "lib/libzvec_c_api.dylib",
+      "sha256": "c2ebce22a65a4abe11b8e4003d746bfa88e4ba5f3f94b8f5675dea3c5e4482f8"
+    },
+    {
+      "rid": "android-arm64",
+      "asset": "zvec-sdk-android-arm64.tar.gz",
+      "extractPath": "lib/libzvec_c_api.so",
+      "sha256": "e24f6a1c860f3a380c27168ef295326e0f643575e1bd93418318f43da3fc5c3f"
+    },
+    {
+      "rid": "ios-arm64",
+      "asset": "zvec-sdk-ios.zip",
+      "extractPath": "libzvec_c_api.xcframework/ios-arm64/libzvec_c_api.dylib",
+      "sha256": "5c256345b47f9f989386c4898f063ee33dc64f2fc1ff14bd30e91a684c8647a6"
+    },
+    {
+      "rid": "iossimulator-arm64",
+      "asset": "zvec-sdk-ios.zip",
+      "extractPath": "libzvec_c_api.xcframework/ios-arm64-simulator/libzvec_c_api.dylib",
+      "sha256": "5c256345b47f9f989386c4898f063ee33dc64f2fc1ff14bd30e91a684c8647a6"
+    }
+  ],
+  "sourceBuilt": [
+    {
+      "rid": "android-x64",
+      "extractPath": "lib/libzvec_c_api.so",
+      "buildScript": "build/ci/build-android.sh",
+      "buildArgs": [
+        "x86_64"
+      ],
+      "ndk": "r26d",
+      "apiLevel": 34,
+      "note": "Upstream v0.9.0 publishes no x86_64 Android archive. Built from source by .github/workflows/build-native-android-x64.yml (G6) and staged with build/ci/deploy-native.sh, not by fetch-prebuilt-natives."
+    }
+  ]
+}

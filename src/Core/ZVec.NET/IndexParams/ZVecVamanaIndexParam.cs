@@ -29,6 +29,7 @@ public sealed class ZVecVamanaIndexParam : ZVecIndexParam
 
     /// <summary>
     /// When true, run the optional Vamana two-pass graph construction pass (zvec 0.7+).
+    /// Default is true (aligned with zvec <c>v0.9.0</c> <c>kDefaultVamanaTwoPassBuild</c>).
     /// </summary>
     public bool TwoPassBuild { get; init; } = ZVecDefaults.Vamana.TwoPassBuild;
 

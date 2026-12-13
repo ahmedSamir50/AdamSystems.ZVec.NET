@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -34,7 +35,7 @@ public static class ZVecServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(section);
 
-        services.AddOptions<ZVecOptions>().Bind(section);
+        services.AddOptions<ZVecOptions>().Configure(options => ApplyConfiguration(options, section));
         return services.AddZVecCore();
     }
 
@@ -161,4 +162,75 @@ public static class ZVecServiceCollectionExtensions
         logger?.LogInformation("ZVec factory initialized.");
         return factory;
     }
+
+    // Native-AOT-safe configuration binding: key lookup + typed parsing instead of
+    // OptionsBuilder.Bind(section), which is annotated RequiresUnreferencedCode/RequiresDynamicCode
+    // (IL2026/IL3050). Only keys present in the section override ZVecOptions defaults.
+    private static void ApplyConfiguration(ZVecOptions options, IConfigurationSection section)
+    {
+        if (TryGetRaw(section, nameof(ZVecOptions.LogType), out var logType))
+            options.LogType = ParseEnum<ZVecLogType>(logType, nameof(ZVecOptions.LogType));
+
+        if (TryGetRaw(section, nameof(ZVecOptions.LogLevel), out var logLevel))
+            options.LogLevel = ParseEnum<ZVecLogLevel>(logLevel, nameof(ZVecOptions.LogLevel));
+
+        if (TryGetRaw(section, nameof(ZVecOptions.QueryThreads), out var queryThreads))
+            options.QueryThreads = ParseInt(queryThreads, nameof(ZVecOptions.QueryThreads));
+
+        if (TryGetRaw(section, nameof(ZVecOptions.MaxConcurrentNativeCalls), out var maxCalls))
+            options.MaxConcurrentNativeCalls = ParseInt(maxCalls, nameof(ZVecOptions.MaxConcurrentNativeCalls));
+
+        if (TryGetRaw(section, nameof(ZVecOptions.MemoryLimitMb), out var memoryLimit))
+            options.MemoryLimitMb = ParseInt(memoryLimit, nameof(ZVecOptions.MemoryLimitMb));
+
+        if (TryGetRaw(section, nameof(ZVecOptions.JiebaDictDir), out var jiebaDir))
+            options.JiebaDictDir = jiebaDir;
+
+        if (TryGetRaw(section, nameof(ZVecOptions.LogDir), out var logDir))
+            options.LogDir = logDir;
+
+        if (TryGetRaw(section, nameof(ZVecOptions.LogBasename), out var logBasename))
+            options.LogBasename = logBasename;
+
+        if (TryGetRaw(section, nameof(ZVecOptions.LogFileSizeMb), out var logFileSize))
+            options.LogFileSizeMb = ParseUInt(logFileSize, nameof(ZVecOptions.LogFileSizeMb));
+
+        if (TryGetRaw(section, nameof(ZVecOptions.LogOverdueDays), out var logOverdueDays))
+            options.LogOverdueDays = ParseUInt(logOverdueDays, nameof(ZVecOptions.LogOverdueDays));
+
+        if (TryGetRaw(section, nameof(ZVecOptions.NativeTeardownPolicy), out var teardownPolicy))
+            options.NativeTeardownPolicy = ParseEnum<ZVecNativeTeardownPolicy>(
+                teardownPolicy,
+                nameof(ZVecOptions.NativeTeardownPolicy));
+    }
+
+    private static bool TryGetRaw(IConfigurationSection section, string key, out string value)
+    {
+        var raw = section[key];
+        value = raw ?? string.Empty;
+        return raw is not null;
+    }
+
+    private static TEnum ParseEnum<TEnum>(string raw, string key) where TEnum : struct, Enum
+        => Enum.TryParse<TEnum>(raw, ignoreCase: true, out var value)
+            ? value
+            : throw InvalidConfiguration(key, raw, typeof(TEnum).Name);
+
+    private static int ParseInt(string raw, string key)
+        => int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
+            ? value
+            : throw InvalidConfiguration(key, raw, "Int32");
+
+    private static uint ParseUInt(string raw, string key)
+        => uint.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
+            ? value
+            : throw InvalidConfiguration(key, raw, "UInt32");
+
+    private static InvalidOperationException InvalidConfiguration(string key, string raw, string type)
+        => new(string.Format(
+            CultureInfo.InvariantCulture,
+            "Failed to convert configuration value '{0}' for key '{1}' to type {2}.",
+            raw,
+            key,
+            type));
 }

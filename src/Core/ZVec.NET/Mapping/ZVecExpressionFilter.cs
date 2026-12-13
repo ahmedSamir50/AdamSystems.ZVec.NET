@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq.Expressions;
+using System.Reflection;
 using ZVec.NET.Exceptions;
 using ZVec.NET.Query;
 
@@ -181,13 +182,78 @@ public static class ZVecExpressionFilter
 
     private static object? Evaluate(Expression expression)
     {
-        expression = ZVecMemberPath.Unwrap(expression);
-        if (expression is ConstantExpression constant)
-            return constant.Value;
+        // AOT-safe constant evaluation: never call Expression.Lambda(...).Compile(),
+        // which requires dynamic code generation (IL3050) and fails under Native AOT.
+        switch (expression)
+        {
+            case ConstantExpression constant:
+                return constant.Value;
 
-        var lambda = Expression.Lambda(expression);
-        return lambda.Compile().DynamicInvoke();
+            case MemberExpression member:
+                return EvaluateMember(member);
+
+            case UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } unary:
+                return EvaluateConvert(unary);
+
+            default:
+                throw Unsupported(expression);
+        }
     }
+
+    private static object? EvaluateMember(MemberExpression member)
+    {
+        // Recursively evaluate the instance so captured objects and their nested
+        // properties (closure.field.Property) work without dynamic code.
+        var instance = member.Expression is null ? null : Evaluate(member.Expression);
+
+        return member.Member switch
+        {
+            FieldInfo field => field.GetValue(instance),
+            PropertyInfo property when property.GetIndexParameters().Length == 0 => property.GetValue(instance),
+            _ => throw Unsupported(member)
+        };
+    }
+
+    private static object? EvaluateConvert(UnaryExpression unary)
+    {
+        var operand = Evaluate(unary.Operand);
+        if (operand is null)
+            return null;
+
+        var target = Nullable.GetUnderlyingType(unary.Type) ?? unary.Type;
+        if (target.IsInstanceOfType(operand))
+            return operand;
+
+        if (target.IsEnum)
+            return Enum.ToObject(target, operand);
+
+        // Match C# Convert semantics for the filter value types used by
+        // ZVecFilterBuilder (numeric casts truncate, unlike Convert.ChangeType).
+        var source = Type.GetTypeCode(operand.GetType());
+        var destination = Type.GetTypeCode(target);
+        if (IsNumeric(source) && IsNumeric(destination))
+        {
+            var number = Convert.ToDouble(operand, CultureInfo.InvariantCulture);
+            return destination switch
+            {
+                TypeCode.Int32 => unchecked((int)number),
+                TypeCode.Int64 => unchecked((long)number),
+                TypeCode.UInt32 => unchecked((uint)number),
+                TypeCode.UInt64 => unchecked((ulong)number),
+                TypeCode.Single => (float)number,
+                TypeCode.Double => number,
+                TypeCode.Decimal => (decimal)number,
+                _ => throw Unsupported(unary)
+            };
+        }
+
+        return Convert.ChangeType(operand, target, CultureInfo.InvariantCulture);
+    }
+
+    private static bool IsNumeric(TypeCode code) =>
+        code is TypeCode.SByte or TypeCode.Byte or TypeCode.Int16 or TypeCode.UInt16
+            or TypeCode.Int32 or TypeCode.UInt32 or TypeCode.Int64 or TypeCode.UInt64
+            or TypeCode.Single or TypeCode.Double or TypeCode.Decimal;
 
     private static ZVecException Unsupported(Expression expression)
         => new(string.Format(

@@ -4,9 +4,7 @@ using ZVec.NET.Interop;
 namespace ZVec.NET.Internal;
 
 /// <summary>
-/// Builds a <c>zvec_group_by_vector_query_t</c> for parity with upstream builders.
-/// Does not execute: Python runs group-by via pybind → <c>Collection::GroupByQuery</c>;
-/// <c>c_api.h</c> has no <c>zvec_collection_group_by_query</c>.
+/// Builds a <c>zvec_group_by_vector_query_t</c> for <c>zvec_collection_group_by_query</c>.
 /// </summary>
 internal sealed unsafe class NativeGroupByQueryBuilder : IDisposable
 {
@@ -16,10 +14,14 @@ internal sealed unsafe class NativeGroupByQueryBuilder : IDisposable
 
     public nint Handle => _handle;
 
-    public NativeGroupByQueryBuilder(ZVecGroupByQuery groupQuery, bool includeVector = true)
+    public NativeGroupByQueryBuilder(ZVecGroupByQuery groupQuery)
     {
         ArgumentNullException.ThrowIfNull(groupQuery);
         ArgumentNullException.ThrowIfNull(groupQuery.Query);
+
+        IReadOnlyList<string>? outputFields = groupQuery.OutputFields ?? groupQuery.Query.OutputFields;
+        if (outputFields is { Count: 0 })
+            throw new ArgumentException(ZVecDefaults.Errors.OutputFieldsEmptyOnGroupBy, nameof(groupQuery));
 
         _handle = NativeMethods.zvec_group_by_vector_query_create();
         if (_handle == IntPtr.Zero)
@@ -69,8 +71,17 @@ internal sealed unsafe class NativeGroupByQueryBuilder : IDisposable
                 query.QueryParams,
                 NativeQueryParamsApplicator.QueryTarget.GroupByQuery);
 
+            if (outputFields is not null)
+            {
+                using var fields = new NativeUtf8StringArray(outputFields);
+                ZVecError.ThrowIfFailed(
+                    (ZVecErrorCode)NativeMethods.zvec_group_by_vector_query_set_output_fields(
+                        _handle, fields.Pointer, fields.Count),
+                    nameof(NativeMethods.zvec_group_by_vector_query_set_output_fields));
+            }
+
             ZVecError.ThrowIfFailed(
-                (ZVecErrorCode)NativeMethods.zvec_group_by_vector_query_set_include_vector(_handle, includeVector),
+                (ZVecErrorCode)NativeMethods.zvec_group_by_vector_query_set_include_vector(_handle, groupQuery.IncludeVector),
                 nameof(NativeMethods.zvec_group_by_vector_query_set_include_vector));
         }
         catch

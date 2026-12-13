@@ -188,6 +188,7 @@ public class NativeBuildersIntegrationTests : IClassFixture<ZVecRealNativeFixtur
                 GroupByField = "category",
                 GroupSize = 2,
                 Topk = 3,
+                IncludeVector = false,
                 Filter = "category != \"\"",
                 Query = new ZVecQuery
                 {
@@ -196,7 +197,7 @@ public class NativeBuildersIntegrationTests : IClassFixture<ZVecRealNativeFixtur
                     QueryParams = qp
                 }
             };
-            using var builder = new NativeGroupByQueryBuilder(gq, includeVector: false);
+            using var builder = new NativeGroupByQueryBuilder(gq);
             builder.Handle.Should().NotBe(IntPtr.Zero);
         }
     }
@@ -206,14 +207,6 @@ public class NativeBuildersIntegrationTests : IClassFixture<ZVecRealNativeFixtur
     public void NativeIndexParamBuilder_Each_IndexType_Succeeds(ZVecIndexParam param)
     {
         EnsureFactory();
-        if (param is ZVecDiskAnnIndexParam && !OperatingSystem.IsLinux())
-        {
-            // DiskANN create is Linux-gated in platform requirements.
-            var act = () => new NativeIndexParamBuilder(param);
-            act.Should().Throw<PlatformNotSupportedException>();
-            return;
-        }
-
         using var builder = new NativeIndexParamBuilder(param);
         builder.Handle.Should().NotBe(IntPtr.Zero);
     }
@@ -225,7 +218,7 @@ public class NativeBuildersIntegrationTests : IClassFixture<ZVecRealNativeFixtur
         new ZVecHnswIndexParam { M = 8, EfConstruction = 64, QuantizeType = ZVecQuantizeType.Int8, EnableRotate = true },
         // HnswRabitq excluded: NativeIndexParamBuilder throws (ARM platform gate or C API gap).
         // See ZVecPlatformRequirementsTests — not covered by e2e index create.
-        new ZVecIvfIndexParam { CentroidsNum = 4, QuantizeType = ZVecQuantizeType.Int4, EnableRotate = true },
+        new ZVecIvfIndexParam { Nlist = 4, QuantizeType = ZVecQuantizeType.Int4, EnableRotate = true },
         new ZVecVamanaIndexParam { MaxDegree = 16, SearchListSize = 32, EnableRotate = false },
         new ZVecDiskAnnIndexParam { MaxDegree = 16, ListSize = 32, PqChunkNum = 4 },
         new ZVecInvertIndexParam(),
@@ -301,7 +294,7 @@ public class NativeBuildersIntegrationTests : IClassFixture<ZVecRealNativeFixtur
                     Name = "embedding",
                     DataType = ZVecDataType.VectorFp32,
                     Dimension = 4,
-                    IndexParam = new ZVecIvfIndexParam { CentroidsNum = 4 }
+                    IndexParam = new ZVecIvfIndexParam { Nlist = 4 }
                 }
             ]
         };

@@ -13,5 +13,10 @@ public sealed class ZVecCollectionSchema
     public IReadOnlyList<ZVecVectorSchema> Vectors { get; init; } = [];
 
     /// <summary>Maximum document count allowed per segment before rolling over. Default is 10,000,000.</summary>
+    /// <remarks>
+    /// Valid range is <c>[1000, int.MaxValue]</c> (native
+    /// <c>MAX_DOC_COUNT_PER_SEGMENT_MIN_THRESHOLD = 1000</c>). Use
+    /// <see cref="ZVecCollectionSchemaBuilder.WithMaxDocCountPerSegment"/> for validated input.
+    /// </remarks>
     public int MaxDocCountPerSegment { get; init; } = ZVecDefaults.Collection.MaxDocCountPerSegment;
 }

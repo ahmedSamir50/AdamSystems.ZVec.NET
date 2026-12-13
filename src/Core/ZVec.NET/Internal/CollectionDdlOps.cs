@@ -271,6 +271,8 @@ internal sealed class CollectionDdlOps
         ArgumentException.ThrowIfNullOrWhiteSpace(columnName);
         ArgumentNullException.ThrowIfNull(indexParam);
 
+        ValidatePqDimension(columnName, indexParam);
+
         _ctx.Gate.EnterNativeCall();
         try
         {
@@ -287,6 +289,7 @@ internal sealed class CollectionDdlOps
         _ctx.ThrowIfDisposed();
         ArgumentException.ThrowIfNullOrWhiteSpace(columnName);
         ArgumentNullException.ThrowIfNull(indexParam);
+        ValidatePqDimension(columnName, indexParam);
         if (ct.IsCancellationRequested) return ValueTask.FromCanceled(ct);
         if (!_ctx.Gate.NeedsAsyncWaitForNative)
         {
@@ -302,6 +305,22 @@ internal sealed class CollectionDdlOps
         }
 
         return CreateIndexAsyncCore(columnName, indexParam, ct);
+    }
+
+    /// <summary>
+    /// Enforces PQ4 dimension divisibility on DDL create-index when the target vector column's
+    /// dimension is known from the live schema (IN-2).
+    /// </summary>
+    private void ValidatePqDimension(string columnName, ZVecIndexParam indexParam)
+    {
+        if (indexParam is not ZVecIvfIndexParam)
+            return;
+
+        var vector = _ctx.Schema?.Vectors.FirstOrDefault(v => string.Equals(v.Name, columnName, StringComparison.Ordinal));
+        if (vector is null)
+            return;
+
+        ZVecPqValidation.ValidateForDimension(vector.Dimension, indexParam);
     }
 
     private async ValueTask CreateIndexAsyncCore(string columnName, ZVecIndexParam indexParam, CancellationToken ct)
@@ -393,6 +412,64 @@ internal sealed class CollectionDdlOps
         {
             _ctx.Gate.ExitNativeCall();
         }
+    }
+
+    /// <summary>
+    /// Flushes pending writes/WAL records to durable storage
+    /// (<c>zvec_collection_flush</c>).
+    /// </summary>
+    public void Flush()
+    {
+        _ctx.ThrowIfDisposed();
+
+        _ctx.Gate.EnterNativeCall();
+        try
+        {
+            FlushCore();
+        }
+        finally
+        {
+            _ctx.Gate.ExitNativeCall();
+        }
+    }
+
+    public ValueTask FlushAsync(CancellationToken ct = default)
+    {
+        _ctx.ThrowIfDisposed();
+        if (ct.IsCancellationRequested) return ValueTask.FromCanceled(ct);
+        if (!_ctx.Gate.NeedsAsyncWaitForNative)
+        {
+            try
+            {
+                Flush();
+                return ValueTask.CompletedTask;
+            }
+            catch (Exception ex)
+            {
+                return ValueTask.FromException(ex);
+            }
+        }
+
+        return FlushAsyncCore(ct);
+    }
+
+    private async ValueTask FlushAsyncCore(CancellationToken ct)
+    {
+        await _ctx.Gate.EnterNativeCallAsync(ct).ConfigureAwait(false);
+        try
+        {
+            FlushCore();
+        }
+        finally
+        {
+            _ctx.Gate.ExitNativeCall();
+        }
+    }
+
+    private void FlushCore()
+    {
+        int rc = NativeMethods.zvec_collection_flush(_ctx.Handle);
+        ZVecError.ThrowIfFailed((ZVecErrorCode)rc, nameof(Flush));
     }
 
     public ValueTask OptimizeAsync(CancellationToken ct = default)

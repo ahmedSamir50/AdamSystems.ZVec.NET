@@ -20,7 +20,9 @@ internal sealed class NativeMultiQueryBuilder : IDisposable
         IReadOnlyList<ZVecQuery> queries,
         int topk,
         ZVecReranker? reranker,
-        string? filter = null)
+        string? filter = null,
+        bool includeVector = false,
+        IReadOnlyList<string>? outputFields = null)
     {
         _handle = NativeMethods.zvec_multi_query_create();
         if (_handle == IntPtr.Zero)
@@ -35,6 +37,21 @@ internal sealed class NativeMultiQueryBuilder : IDisposable
                 ZVecError.ThrowIfFailed(
                     (ZVecErrorCode)NativeMethods.zvec_multi_query_set_filter(_handle, filter),
                     nameof(NativeMethods.zvec_multi_query_set_filter));
+            }
+
+            // Native default for multi-query is include_vector = false; always forward the managed value.
+            ZVecError.ThrowIfFailed(
+                (ZVecErrorCode)NativeMethods.zvec_multi_query_set_include_vector(_handle, includeVector),
+                nameof(NativeMethods.zvec_multi_query_set_include_vector));
+
+            // null = skip setter (all fields); [] = non-null + count 0 (IDs/scores only).
+            if (outputFields is not null)
+            {
+                using var fields = new NativeUtf8StringArray(outputFields);
+                ZVecError.ThrowIfFailed(
+                    (ZVecErrorCode)NativeMethods.zvec_multi_query_set_output_fields(
+                        _handle, fields.Pointer, fields.Count),
+                    nameof(NativeMethods.zvec_multi_query_set_output_fields));
             }
 
             // Add sub-queries

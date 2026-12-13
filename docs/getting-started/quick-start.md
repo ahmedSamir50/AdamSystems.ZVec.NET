@@ -31,9 +31,11 @@ products.Insert(new Product
     Id = "p1",
     Title = "Hello ZVec",
     Category = "demo",
+    Year = 2026,
     Embedding = new float[768]
 });
 
+var queryVec = new float[768]; // your embedding for the query
 var hits = products.Query(p => p.Embedding, queryVec, topK: 10, filter: p => p.Category == "demo");
 foreach (var hit in hits)
     Console.WriteLine($"{hit.Record.Id} (score: {hit.Score:F4})");
@@ -55,6 +57,7 @@ public sealed class Product
     public string Id { get; set; } = "";
     public string Title { get; set; } = "";
     public string Category { get; set; } = "";
+    public int Year { get; set; }
 
     [ZVecVector(768, Metric = ZVecMetricType.Cosine, M = 32, EfConstruction = 256)]
     public ReadOnlyMemory<float> Embedding { get; set; }
@@ -71,8 +74,8 @@ public sealed class Product
 ## Typed filters
 
 ```csharp
-products.Query(p => p.Embedding, vec, topK: 10, filter: p => p.Category == "demo");
-products.Query(p => p.Embedding, vec, topK: 10, filter: p => p.Year > 2020);
+products.Query(p => p.Embedding, queryVec, topK: 10, filter: p => p.Category == "demo");
+products.Query(p => p.Embedding, queryVec, topK: 10, filter: p => p.Year > 2020);
 products.DeleteByFilter(p => p.Category == "expired");
 ```
 

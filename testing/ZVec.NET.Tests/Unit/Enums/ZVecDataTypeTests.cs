@@ -25,6 +25,7 @@ public class ZVecDataTypeTests
         ((int)ZVecDataType.VectorInt4).Should().Be(25);
         ((int)ZVecDataType.VectorInt8).Should().Be(26);
         ((int)ZVecDataType.VectorInt16).Should().Be(27);
+        ((int)ZVecDataType.VectorUint8).Should().Be(28);
         ((int)ZVecDataType.SparseVectorFp16).Should().Be(30);
         ((int)ZVecDataType.SparseVectorFp32).Should().Be(31);
         ((int)ZVecDataType.ArrayBinary).Should().Be(40);
