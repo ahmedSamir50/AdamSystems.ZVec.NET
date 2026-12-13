@@ -32,6 +32,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build cmake
 
+      - name: Pin CMake 4.4.5 (Boost 1.88 source_group; CMake 4.5 regression)
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/cmake-pinned"
+          "$RUNNER_TEMP/cmake-pinned/bin/pip" install --disable-pip-version-check cmake==4.4.5
+          echo "$RUNNER_TEMP/cmake-pinned/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/cmake-pinned/bin/cmake" --version
+
       - name: Setup Android NDK
         uses: nttld/setup-ndk@v1
         id: setup-ndk
