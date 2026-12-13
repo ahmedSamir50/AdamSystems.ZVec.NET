@@ -1,0 +1,85 @@
+# ZVec.NET — LLM / agent documentation map
+
+> PackageId: **ZVec.NET** (not NuGet "Zvec"). SDK **`1.0.0-rc1`**. Native pin: **zvec 0.9.0** (recorded in release notes, not in the package version). Git tag: **`v1.0.0-rc1`**.
+> Stable `1.0.0` / tag `v1.0.0` is **reserved** for upstream ZVec 1.0.0. After that, SDK versions track upstream major.minor (`1.1.0`, `1.2.0`, …); SDK-only fixes use patch numbers.
+> Human site: https://ahmedSamir50.github.io/AdamSystems.ZVec.NET/ (mike versions: `latest`, `dev`)
+> Source: https://github.com/ahmedSamir50/AdamSystems.ZVec.NET
+> Extra demos: https://github.com/ahmedSamir50/ZVec.Net-DemosAndPOCs
+
+## Scope
+
+- IN SCOPE: .NET SDK for Alibaba ZVec C API — DI, typed ODM, indexes, FTS, hybrid query, RIDs, binding gaps.
+- OUT OF SCOPE: embeddings, MCP, skills, model rerankers, chat hosts (sample/demo apps may use them).
+
+## Start here
+
+- Home: https://ahmedSamir50.github.io/AdamSystems.ZVec.NET/
+- Install: `dotnet add package ZVec.NET --version 1.0.0-rc1` (or `--prerelease`) → `getting-started/install/`
+- Quick start: `getting-started/quick-start/`
+- Guides: DI, typed ODM, RIDs, hybrid FTS, troubleshooting under `guides/`
+- Examples (in-repo samples): `examples/`
+- External demos/POCs: `examples/demos-and-pocs/` → github.com/ahmedSamir50/ZVec.Net-DemosAndPOCs
+- Concepts: `concepts/` (HNSW, Flat, IVF, DiskANN, Vamana, FTS, RRF)
+- Theory: `theory/` (metrics, HNSW, IVF, Vamana, DiskANN, quantization, RRF/fusion)
+- Native API coverage: `reference/native-api-coverage/`
+- Package identity / versioning: `reference/`, `reference/versioning/`
+
+## 1.0.0-rc1 feature surface
+
+- **Grouped search** — `IZvecCollection.QueryGroupBy` / `QueryGroupByAsync` → `IReadOnlyList<ZVecGroupResult>`; typed `IZvecCollection<T>` → `ZVecGroupResult<T>`. Native ownership is handled by one `zvec_group_results_free` in `finally`.
+- **IVF PQ4/PQ8 + FastScan + OPQ** — `ZVecQuantizeType.Pq = 8`, `ZVecPqQuantizerParams`, `ZVecIvfIndexParam.PqParams`. PQ is IVF-only; HNSW-PQ is not exposed in 0.9.0.
+- **Uniform quantization** — `UniformUint4/7/8 = 7/5/6`; only the L2 metric.
+- **`VECTOR_UINT8` (`= 28`)** — schema/metadata parity only; create/read metadata works, document insert/query is unsupported by the 0.9.0 C API.
+- **FTS `"code"` filter** — `ZVecFtsTokenFilter.Code = 3`; must precede `"lowercase"`; phrase `QueryString` on `code` fields returns `InvalidArgument`.
+- **Collection `Flush`/`FlushAsync`**, **`OutputFields` projection** on Query/GroupBy/Fetch/MultiQuery/DocIterator, new `Fetch` overloads, multi-query `IncludeVector` forwarding.
+- **DiskANN I/O diagnostics** — `IZvecFactory.GetIoBackendInfo()` (`Pread`, `Libaio`, `IoUring`, `WindowsOverlapped`).
+- **`max_doc_count_per_segment`** — `[1000, int.MaxValue]`, default `10_000_000`.
+
+## Defaults (0.9.0 alignment)
+
+- IVF: `Nlist = 1024`, `NIters = 10`, `Nprobe = 10`, `UseSoar = false` (upgrade from `256 / 0 / 8`).
+- Invert: `EnableRangeOptimization = true`; Vamana: `TwoPassBuild = true`.
+- PQ: `NumChunk = 8`, `NumBits = 8`, `EnableRotate = false`, `FastScan = false`, `OpqIter = 5`, `OpqPqIter = 4`.
+- **Intentional divergence:** HNSW / HNSW-RaBitQ keep `M = 16`, `EfConstruction = 200` (upstream `50/500`) for lighter edge memory; `EfSearch = 300` matches upstream.
+- `ZVecIvfIndexParam.Nlist` is canonical; `CentroidsNum` is `[Obsolete]` and forwards to the same backing field.
+
+## Shipped RIDs (12)
+
+11 hash-pinned upstream `v0.9.0` prebuilts — `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `linux-musl-x64`, `linux-musl-arm64`, `osx-x64`, `osx-arm64`, `android-arm64`, `ios-arm64`, `iossimulator-arm64`
+plus source-built `android-x64` (NDK r26d, API 34, x86_64 emulators).
+`maccatalyst-arm64` is **no longer shipped**. `android-arm64` binaries must keep 16 KB ELF `PT_LOAD` alignment.
+
+## Known C API gaps (do not invent bindings)
+
+- **HNSW-RaBitQ index create** — `ZVEC_INDEX_TYPE_HNSW_RABITQ` has no `zvec_index_params_create` case; managed throws `NotSupportedException`.
+- **`VECTOR_UINT8` DML** — no insert/query marshalling; metadata only.
+- **Single sparse-vector query** — sparse vectors bind only on sub-queries, and multi-query requires ≥2 sub-queries; use dense + sparse (or two sparse) sub-queries.
+- **`output_fields` asymmetry** — `null` = all fields everywhere. `[]` = 0 scalar fields only on `MultiQuery` and `DocIterator`; single `Query` / `GroupBy` / `Fetch` map `[]` to all fields, so the SDK throws `ArgumentException`.
+- **C++/Python-only** — `DiskAnnQueryParam.scale_factor`, HNSW/Vamana `scale_factor`, `query_internal_ids()` / `resolve_internal_ids()`, HNSW original-vector graph build. Turbo RaBitQ was reverted upstream.
+- **Jieba global dictionary C APIs were removed in `v0.7.0`**; the dictionary and HMM are embedded. No managed global-dict API.
+- Coverage report: `docs/reference/native-api-coverage.md` (208/380 exports bound, 0 orphans, header-parity tests green).
+
+## Repo orientation for agents
+
+- Managed SDK: `src/Core/ZVec.NET/`
+- Native wrapper: `src/Native/ZVec.Native/` (submodule `external/zvec` pinned at `v0.9.0`)
+- Official hosts: `samples/` (.NET 10; not in the NuGet package)
+- External POCs: `ZVec.Net-DemosAndPOCs` (separate repo — do not vendor)
+- Tests: `testing/ZVec.NET.Tests/`; benchmarks: `testing/ZVec.NET.Benchmarks/`
+- CI helpers and RID manifest: `build/ci/` (`zvec-prebuilt.json`, `fetch-prebuilt-natives.*`, `simulate-pack.ps1`)
+- Contributor rules: `CONTRIBUTING.md`, `AGENTS.md`; agent dump metadata: `docs/llms-full.meta.md`
+
+## Expected verification (release gates)
+
+- `dotnet test testing/ZVec.NET.Tests/ZVec.NET.Tests.csproj -c Debug -f net8.0` → full suite green (1 conditional native-load-order skip).
+- `python -m unittest discover -s build/ci/tests -p "test_*.py"` → packaging/workflow tests green.
+- `powershell -NoProfile -File build/ci/simulate-pack.ps1` → `SIMULATE_PACK_GREEN` (11 local RIDs; remote Pack asserts 12).
+- `python -m mkdocs build --strict` → exit 0.
+- Native AOT (`net10.0`, `win-x64`, `PublishAot=true`) → zero IL2070/IL2091/IL3050 warnings.
+
+## Migration from `1.0.0-beta.x`
+
+- `1.0.0-rc1` supersedes the beta train and sorts above every `1.0.0-beta.*`.
+- Pin explicitly while the RC is prerelease: `dotnet add package ZVec.NET --version 1.0.0-rc1`.
+- Rebuild existing FTS indexes (Jieba token/position fixes), damaged rotated INT8/INT4 indexes, and any index relying on old IVF defaults.
+- All seven published betas are deprecated on nuget.org in favour of `1.0.0-rc1`.
