@@ -525,18 +525,27 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#pack-required-in-100-beta4" class="md-nav__link">
+  <a href="#shipped-in-100-rc1-native-v090" class="md-nav__link">
     <span class="md-ellipsis">
-      Pack-required in 1.0.0-beta.4
+      Shipped in 1.0.0-rc1 (native v0.9.0)
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#not-yet-shipped" class="md-nav__link">
+  <a href="#dropped-in-100-rc1" class="md-nav__link">
     <span class="md-ellipsis">
-      Not yet shipped
+      Dropped in 1.0.0-rc1
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#license-notice-attribution" class="md-nav__link">
+    <span class="md-ellipsis">
+      License / NOTICE attribution
     </span>
   </a>
   
@@ -1445,18 +1454,27 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#pack-required-in-100-beta4" class="md-nav__link">
+  <a href="#shipped-in-100-rc1-native-v090" class="md-nav__link">
     <span class="md-ellipsis">
-      Pack-required in 1.0.0-beta.4
+      Shipped in 1.0.0-rc1 (native v0.9.0)
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#not-yet-shipped" class="md-nav__link">
+  <a href="#dropped-in-100-rc1" class="md-nav__link">
     <span class="md-ellipsis">
-      Not yet shipped
+      Dropped in 1.0.0-rc1
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#license-notice-attribution" class="md-nav__link">
+    <span class="md-ellipsis">
+      License / NOTICE attribution
     </span>
   </a>
   
@@ -1497,13 +1515,14 @@
 
 <h1 id="native-rids">Native RIDs<a class="headerlink" href="#native-rids" title="Permanent link">&para;</a></h1>
 <p>Managed TFMs are <code>net8.0</code> / <code>net9.0</code> / <code>net10.0</code>. Natives ship under <code>runtimes/{rid}/native/</code>.</p>
-<p><strong>Why some RIDs are missing:</strong> not unfinished C# P/Invoke — building Alibaba zvec’s bundled C++ third parties. Engineering detail: <a href="https://github.com/ahmedSamir50/AdamSystems.ZVec.NET/blob/main/build/ci/README.md#rid-ship-gate">build/ci/README.md</a>.</p>
-<h2 id="pack-required-in-100-beta4">Pack-required in <code>1.0.0-beta.4</code><a class="headerlink" href="#pack-required-in-100-beta4" title="Permanent link">&para;</a></h2>
+<p><code>1.0.0-rc1</code> ships <strong>12 RIDs</strong>: <strong>11 prebuilt</strong> upstream ZVec <code>v0.9.0</code> SDK archives (hash-pinned in <code>build/ci/zvec-prebuilt.json</code>) plus a <strong>source-built <code>android-x64</code></strong>. Engineering detail: <a href="https://github.com/ahmedSamir50/AdamSystems.ZVec.NET/blob/main/build/ci/README.md#rid-ship-gate">build/ci/README.md</a>.</p>
+<h2 id="shipped-in-100-rc1-native-v090">Shipped in <code>1.0.0-rc1</code> (native <code>v0.9.0</code>)<a class="headerlink" href="#shipped-in-100-rc1-native-v090" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
 <th>RID</th>
 <th>Native file</th>
+<th>Source</th>
 <th>Status</th>
 </tr>
 </thead>
@@ -1511,56 +1530,107 @@
 <tr>
 <td><code>win-x64</code></td>
 <td><code>zvec_c_api.dll</code></td>
-<td>Desktop HARD</td>
+<td>Upstream prebuilt</td>
+<td>Ship</td>
+</tr>
+<tr>
+<td><code>win-arm64</code></td>
+<td><code>zvec_c_api.dll</code></td>
+<td>Upstream prebuilt</td>
+<td>Ship (<strong>new in <code>1.0.0-rc1</code></strong>)</td>
 </tr>
 <tr>
 <td><code>linux-x64</code></td>
 <td><code>libzvec_c_api.so</code></td>
-<td>Desktop HARD</td>
+<td>Upstream prebuilt</td>
+<td>Ship</td>
 </tr>
 <tr>
 <td><code>linux-arm64</code></td>
 <td><code>libzvec_c_api.so</code></td>
-<td>Desktop HARD</td>
+<td>Upstream prebuilt</td>
+<td>Ship</td>
 </tr>
 <tr>
-<td><code>osx-arm64</code></td>
-<td><code>libzvec_c_api.dylib</code></td>
-<td>Desktop HARD</td>
+<td><code>linux-musl-x64</code></td>
+<td><code>libzvec_c_api.so</code></td>
+<td>Upstream prebuilt</td>
+<td>Ship (<strong>new in <code>1.0.0-rc1</code></strong>)</td>
+</tr>
+<tr>
+<td><code>linux-musl-arm64</code></td>
+<td><code>libzvec_c_api.so</code></td>
+<td>Upstream prebuilt</td>
+<td>Ship (<strong>new in <code>1.0.0-rc1</code></strong>)</td>
 </tr>
 <tr>
 <td><code>osx-x64</code></td>
 <td><code>libzvec_c_api.dylib</code></td>
-<td>Desktop HARD</td>
+<td>Upstream prebuilt</td>
+<td>Ship</td>
 </tr>
 <tr>
-<td><code>android-arm64</code>, <code>android-x64</code></td>
-<td><code>libzvec_c_api.so</code></td>
-<td>Mobile HARD</td>
-</tr>
-<tr>
-<td><code>ios-arm64</code>, <code>iossimulator-arm64</code></td>
+<td><code>osx-arm64</code></td>
 <td><code>libzvec_c_api.dylib</code></td>
-<td>Mobile HARD</td>
+<td>Upstream prebuilt</td>
+<td>Ship</td>
+</tr>
+<tr>
+<td><code>android-arm64</code></td>
+<td><code>libzvec_c_api.so</code></td>
+<td>Upstream prebuilt</td>
+<td>Ship (16 KB <code>PT_LOAD</code> verified)</td>
+</tr>
+<tr>
+<td><code>android-x64</code></td>
+<td><code>libzvec_c_api.so</code></td>
+<td><strong>Source-built</strong> (NDK r26d, API 34)</td>
+<td>Ship (x86_64 emulators)</td>
+</tr>
+<tr>
+<td><code>ios-arm64</code></td>
+<td><code>libzvec_c_api.dylib</code></td>
+<td>Upstream prebuilt</td>
+<td>Ship</td>
+</tr>
+<tr>
+<td><code>iossimulator-arm64</code></td>
+<td><code>libzvec_c_api.dylib</code></td>
+<td>Upstream prebuilt</td>
+<td>Ship</td>
 </tr>
 </tbody>
 </table>
-<p>CI remains <strong>soft</strong> for <code>maccatalyst-arm64</code> until a later release promotes it to pack-required HARD.</p>
-<h2 id="not-yet-shipped">Not yet shipped<a class="headerlink" href="#not-yet-shipped" title="Permanent link">&para;</a></h2>
+<h2 id="dropped-in-100-rc1">Dropped in <code>1.0.0-rc1</code><a class="headerlink" href="#dropped-in-100-rc1" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
 <th>RID</th>
-<th>Real reason</th>
+<th>Why</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>win-arm64</code></td>
-<td>MSVC ailego CMake skip while shared still required (<a href="https://github.com/alibaba/zvec/issues/622">alibaba/zvec#622</a>)</td>
+<td><code>maccatalyst-arm64</code></td>
+<td>Upstream <code>v0.9.0</code> publishes no Mac Catalyst archive. This is the only consumer-breaking RID change; MAUI Mac Catalyst hosts must stay on the last <code>1.0.0-beta.x</code> package that shipped it (<code>1.0.0-beta.6</code>) or ship their own native binary.</td>
 </tr>
 </tbody>
 </table>
+<h2 id="license-notice-attribution">License / NOTICE attribution<a class="headerlink" href="#license-notice-attribution" title="Permanent link">&para;</a></h2>
+<p>All <strong>10 upstream <code>v0.9.0</code> SDK archives</strong> (11 prebuilt RIDs; iOS device + simulator share one zip)
+were inspected with:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>python<span class="w"> </span>build/ci/zvec-prebuilt-tool.py<span class="w"> </span>licenses<span class="w"> </span>--archive<span class="w"> </span>_prebuilt_cache/v0.9.0/&lt;archive&gt;
+</code></pre></div>
+<p>Result: <strong>none of the archives contains a <code>LICENSE</code> or <code>NOTICE</code> file</strong> — they ship <code>include/</code> and
+<code>lib/</code> only. ZVec.NET is <strong>Apache-2.0</strong>, redistributes those binaries under the upstream Apache-2.0
+terms, and packs the repository <a href="https://github.com/ahmedSamir50/AdamSystems.ZVec.NET/blob/main/NOTICE"><code>NOTICE</code></a>
+(which credits Alibaba ZVec contributors and notes the upstream third-party terms). The source-built
+<code>android-x64</code> is built from the same pinned submodule and is covered by the same notice.</p>
+<blockquote>
+<p><strong>Legal review flag:</strong> because the upstream archives carry no notice file, confirm third-party
+attribution requirements before public publication. No upstream notice/license text was found to
+copy into the package.</p>
+</blockquote>
 <h2 id="feature-limits-not-rid-packaging">Feature limits (not RID packaging)<a class="headerlink" href="#feature-limits-not-rid-packaging" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1575,12 +1645,12 @@
 <td>No native <code>zvec_c_api</code> RID</td>
 </tr>
 <tr>
-<td><strong>HNSW-RaBitQ on ARM</strong></td>
-<td>Upstream ISA (x86_64 + AVX2 only); SDK throws <code>PlatformNotSupportedException</code></td>
+<td><strong>HNSW-RaBitQ on Windows ARM64 / Android-iOS x64 / 32-bit</strong></td>
+<td>Upstream builds RaBitQ for Windows x64, Linux/macOS x64+ARM64, and Android/iOS ARM64; stubs elsewhere. SDK throws <code>PlatformNotSupportedException</code></td>
 </tr>
 <tr>
-<td><strong>DiskANN on unsupported OS</strong></td>
-<td>Upstream: Linux (any arch) + macOS ARM64; Windows blocked — same SDK gate</td>
+<td><strong>DiskANN on 32-bit</strong></td>
+<td>DiskANN requires a 64-bit Windows/Linux/macOS/Android/iOS process; libaio/io_uring are optional (pread fallback). Same SDK gate</td>
 </tr>
 </tbody>
 </table>

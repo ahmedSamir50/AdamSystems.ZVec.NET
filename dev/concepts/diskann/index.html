@@ -923,6 +923,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#macos-read-tuning-zvec-v090-893-p9" class="md-nav__link">
+    <span class="md-ellipsis">
+      macOS read tuning (zvec v0.9.0 #893 / P9)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#pitfalls" class="md-nav__link">
     <span class="md-ellipsis">
       Pitfalls
@@ -1472,6 +1481,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#macos-read-tuning-zvec-v090-893-p9" class="md-nav__link">
+    <span class="md-ellipsis">
+      macOS read tuning (zvec v0.9.0 #893 / P9)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#pitfalls" class="md-nav__link">
     <span class="md-ellipsis">
       Pitfalls
@@ -1517,7 +1535,7 @@
 <p>Disk-oriented ANN for large collections that do not fit comfortably in RAM.</p>
 <h2 id="when-to-use">When to use<a class="headerlink" href="#when-to-use" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Very large corpora on Linux hosts</li>
+<li>Very large corpora where the graph + compressed codes should not be fully resident</li>
 <li>Out-of-core / disk-backed search workloads</li>
 </ul>
 <h2 id="zvecnet-mapping">ZVec.NET mapping<a class="headerlink" href="#zvecnet-mapping" title="Permanent link">&para;</a></h2>
@@ -1531,22 +1549,75 @@
 <tbody>
 <tr>
 <td>Build params</td>
-<td><code>ZVecDiskAnnIndexParam</code></td>
+<td><code>ZVecDiskAnnIndexParam</code> (<code>MaxDegree=100</code>, <code>ListSize=50</code>, <code>PqChunkNum=0</code>, L2)</td>
+</tr>
+<tr>
+<td>Query params</td>
+<td><code>ZVecDiskAnnQueryParams</code> (<code>ListSize</code> default <strong>300</strong>, <code>Radius</code>, <code>IsLinear</code>, <code>IsUsingRefiner</code>)</td>
 </tr>
 <tr>
 <td>Platform gate</td>
-<td><strong>Linux only</strong> — SDK throws <code>PlatformNotSupportedException</code> elsewhere</td>
+<td><strong>Supported on every 64-bit Windows, Linux, macOS, Android, and iOS target (x64 or ARM64).</strong> 32-bit processes throw <code>PlatformNotSupportedException</code> before native</td>
 </tr>
 <tr>
 <td>I/O</td>
-<td>libaio optional via dlopen; otherwise synchronous pread</td>
+<td>Windows: overlapped I/O; Linux: optional <code>io_uring</code> / <code>libaio</code> with synchronous <code>pread</code> fallback; macOS: <code>pread</code></td>
+</tr>
+<tr>
+<td>Refiner</td>
+<td><code>IsUsingRefiner = true</code> is rejected with native <code>InvalidArgument</code> on an <strong>unquantized</strong> DiskANN index (B2)</td>
 </tr>
 </tbody>
 </table>
+<p><code>ZVecDiskANNQueryParams.ScaleFactor</code> is intentionally absent: <code>DiskAnnQueryParam.scale_factor</code>
+is C++/Python-only and is not exported by the zvec <code>v0.9.0</code> C API.</p>
+<h2 id="macos-read-tuning-zvec-v090-893-p9">macOS read tuning (<code>zvec v0.9.0</code> #893 / P9)<a class="headerlink" href="#macos-read-tuning-zvec-v090-893-p9" title="Permanent link">&para;</a></h2>
+<p>The native macOS FileReadStorage path reads two <strong>startup-only</strong> environment variables while the
+DiskANN indexer is created. They are ignored on Windows/Linux and when a native buffer pool is
+already supplied.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Range</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ZVEC_DISKANN_READ_CACHE_MIB</code></td>
+<td><code>0</code>–<code>1024</code> (MiB)</td>
+<td><code>32</code></td>
+<td>Read-cache budget for paged DiskANN data. <code>0</code> disables the cache. Values are clamped to the vector segment size</td>
+</tr>
+<tr>
+<td><code>ZVEC_DISKANN_READ_WORKERS</code></td>
+<td><code>1</code>–<code>32</code></td>
+<td><code>12</code></td>
+<td>Worker count for parallel batched reads</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># macOS only: 64 MiB read cache, 8 read workers</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ZVEC_DISKANN_READ_CACHE_MIB</span><span class="o">=</span><span class="m">64</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ZVEC_DISKANN_READ_WORKERS</span><span class="o">=</span><span class="m">8</span>
+</code></pre></div>
+<ul>
+<li>Non-numeric, negative, out-of-range, or empty values are rejected by native before search:
+  <code>ZVEC_DISKANN_READ_CACHE_MIB must be an integer in [0, 1024]</code> or
+  <code>ZVEC_DISKANN_READ_WORKERS must be an integer in [1, 32]</code>. Set/unset the variable on the process
+  that opens the collection; changing it later requires a restart.</li>
+<li>These knobs tune the macOS page-cache read path only. They do not change recall; use <code>ListSize</code>
+  and <code>Radius</code> for search quality.</li>
+</ul>
 <h2 id="pitfalls">Pitfalls<a class="headerlink" href="#pitfalls" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Not available on Windows/macOS/mobile RIDs</li>
-<li>Plan capacity and path layout from upstream guidance</li>
+<li>Plan capacity and path layout from upstream guidance; DiskANN is still disk-bound at high recall.</li>
+<li>DiskANN requires a 64-bit process. The SDK's gate is matrix-based (<code>ZVecPlatformRequirements</code>),
+  not "Linux only".</li>
+<li><code>Radius</code> filtering is a distance threshold (<code>score &lt;= radius</code> for L2/negative-similarity
+  distances), so it is only applied when the value is positive.</li>
 </ul>
 <h2 id="upstream">Upstream<a class="headerlink" href="#upstream" title="Permanent link">&para;</a></h2>
 <ul>

@@ -1594,16 +1594,20 @@
 <td><code>EnableRotate</code> default <strong>false</strong> (<code>ZVecDefaults.Quantizer.EnableRotate</code>)</td>
 </tr>
 <tr>
+<td>PQ (IVF-only)</td>
+<td><code>ZVecDefaults.Pq</code> = <code>NumChunk=8</code>, <code>NumBits=8</code>, <code>EnableRotate=false</code>, <code>FastScan=false</code>, <code>OpqIter=5</code>, <code>OpqPqIter=4</code></td>
+</tr>
+<tr>
 <td>HNSW-RaBitQ type</td>
-<td><code>ZVecHnswRabitqIndexParam</code> — defaults <code>M=16</code>, <code>EfConstruction=200</code>, <code>TotalBits=7</code>, <code>NumClusters=16</code></td>
+<td><code>ZVecHnswRabitqIndexParam</code> — defaults <code>M=16</code>, <code>EfConstruction=200</code> (<strong>intentional divergence; upstream 50/500</strong>), <code>TotalBits=7</code>, <code>NumClusters=16</code></td>
 </tr>
 <tr>
 <td>IVF-RaBitQ type</td>
-<td><code>ZVecIvfRabitqIndexParam</code> — defaults <code>Nlist=1024</code>, <code>TotalBits=7</code>, query <code>Nprobe=10</code> (zvec 0.7.0+)</td>
+<td><code>ZVecIvfRabitqIndexParam</code> — defaults <code>Nlist=1024</code>, <code>TotalBits=7</code>, query <code>Nprobe=10</code></td>
 </tr>
 <tr>
 <td>Platform gate</td>
-<td>RaBitQ (HNSW + IVF): <strong>x86_64 + AVX2 only</strong> on managed SDK — throws on Arm. Upstream builds RaBitQ runtime on <strong>Linux x86_64</strong> only.</td>
+<td>RaBitQ (HNSW + IVF): Windows x64, Linux/macOS x64+ARM64, Android/iOS ARM64. Stubs elsewhere; managed SDK throws <code>PlatformNotSupportedException</code> before native.</td>
 </tr>
 <tr>
 <td>HNSW-RaBitQ C API create gap</td>

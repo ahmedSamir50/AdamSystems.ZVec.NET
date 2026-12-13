@@ -1308,6 +1308,15 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#release-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      Release policy
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#abi-gate" class="md-nav__link">
     <span class="md-ellipsis">
       ABI gate
@@ -1436,6 +1445,15 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#release-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      Release policy
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#abi-gate" class="md-nav__link">
     <span class="md-ellipsis">
       ABI gate
@@ -1490,12 +1508,12 @@
 <tr>
 <td><strong>SDK version</strong></td>
 <td>SemVer</td>
-<td><code>1.0.0-beta.6</code></td>
+<td><code>1.0.0-rc1</code></td>
 </tr>
 <tr>
 <td><strong>ZVec native pin</strong></td>
-<td>Build metadata after <code>+</code></td>
-<td><code>+zvec.0.7.0</code></td>
+<td>Release notes / README</td>
+<td><code>zvec 0.9.0</code></td>
 </tr>
 <tr>
 <td><strong>.NET target</strong></td>
@@ -1505,12 +1523,12 @@
 <tr>
 <td><strong>ABI floor</strong></td>
 <td><code>ZVecNativeAbi</code></td>
-<td>Minimum <code>0.7.0</code>, same major</td>
+<td>Minimum <code>0.9.0</code>, same major</td>
 </tr>
 <tr>
 <td><strong>Git tag</strong></td>
-<td><code>v</code> + SemVer (no <code>+</code>)</td>
-<td><code>v1.0.0-beta.6</code></td>
+<td><code>v</code> + SemVer</td>
+<td><code>v1.0.0-rc1</code></td>
 </tr>
 <tr>
 <td><strong>Git branch (train)</strong></td>
@@ -1519,7 +1537,15 @@
 </tr>
 </tbody>
 </table>
-<p>NuGet version example: <code>1.0.0-beta.6+zvec.0.7.0</code>. Do <strong>not</strong> put TFM or branch names into the version string.</p>
+<p>NuGet version example: <code>1.0.0-rc1</code>. Do <strong>not</strong> append <code>+zvec.*</code> build metadata: it triggers NuGet.org’s SemVer 2.0 warning. The native pin belongs in <code>PackageReleaseNotes</code>, the README, and the CHANGELOG. Do <strong>not</strong> put TFM or branch names into the version string.</p>
+<h2 id="release-policy">Release policy<a class="headerlink" href="#release-policy" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>1.0.0-rc1</code> is the current release candidate; it sorts above every <code>1.0.0-beta.*</code>.</li>
+<li>Plain <strong><code>1.0.0</code> / tag <code>v1.0.0</code></strong> is reserved for the actual upstream ZVec <code>1.0.0</code> release.</li>
+<li>After that, SDK versions track upstream <strong>major.minor</strong> (<code>1.1.0</code>, <code>1.2.0</code>, …).</li>
+<li>SDK-only fixes use <strong>patch</strong> numbers (<code>1.1.1</code>, <code>1.1.2</code>, …), even when the native pin is unchanged.</li>
+<li>No <code>+zvec</code> metadata ever; keep the native pin in release notes.</li>
+</ul>
 <h2 id="abi-gate">ABI gate<a class="headerlink" href="#abi-gate" title="Permanent link">&para;</a></h2>
 <p>At startup:</p>
 <ol>

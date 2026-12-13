@@ -1416,7 +1416,7 @@
 </tr>
 <tr>
 <td><code>ZVecAbiMismatchException</code></td>
-<td>Native ABI below floor or major mismatch. Use a package whose <code>+zvec.*</code> pin matches the shipped <code>zvec_c_api</code>.</td>
+<td>Native ABI below floor or major mismatch. Use the package whose release notes pin the matching <code>zvec_c_api</code> version.</td>
 </tr>
 <tr>
 <td>Create fails: path already exists</td>
@@ -1424,15 +1424,15 @@
 </tr>
 <tr>
 <td>Linux process exit 139 on stop</td>
-<td>Fixed in <strong><code>1.0.0-beta.3.2</code></strong> (log-config ownership). Upgrade to ≥beta.4; ensure factory <code>Shutdown</code> / DI host stop.</td>
+<td>Fixed in the current line (log-config ownership). <code>1.0.0-rc1</code> includes the fix; ensure factory <code>Shutdown</code> / DI host stop.</td>
 </tr>
 <tr>
 <td><code>PlatformNotSupportedException</code> (RaBitQ)</td>
-<td>Needs x86_64 + AVX2; not on Arm/Arm64.</td>
+<td>Native builds RaBitQ only for Windows x64, Linux/macOS x64+ARM64, and Android/iOS ARM64. Windows ARM64, Android/iOS x64, and 32-bit processes ship stubs.</td>
 </tr>
 <tr>
 <td><code>PlatformNotSupportedException</code> (DiskANN)</td>
-<td>Linux or macOS ARM64 only; Windows blocked.</td>
+<td>DiskANN requires a 64-bit Windows/Linux/macOS/Android/iOS process (x64 or ARM64); 32-bit is blocked.</td>
 </tr>
 <tr>
 <td>Expression filter throws</td>
@@ -1447,12 +1447,32 @@
 <td>Need .NET 10 SDK + local native for your RID; see <a href="https://github.com/ahmedSamir50/AdamSystems.ZVec.NET/blob/main/samples/README.md">samples/README.md</a>.</td>
 </tr>
 <tr>
-<td>IL2070/IL2091 warnings during AOT publish</td>
-<td>Fixed in <strong><code>1.0.0-beta.5</code></strong> — SDK now uses <code>[DynamicallyAccessedMembers]</code>. Upgrade package. Consumer POCOs need no annotations.</td>
+<td>IL2070/IL2091/IL3050 warnings during AOT publish</td>
+<td><code>1.0.0-rc1</code> is AOT-clean: the <code>net10.0</code>/<code>win-x64</code> <code>PublishAot=true</code> gate publishes with <strong>0</strong> such warnings. Warnings from your own code mean missing <code>[DynamicallyAccessedMembers]</code> annotations; consumer POCOs need none for typed ODM.</td>
 </tr>
 <tr>
-<td><code>NotSupportedException</code> (group-by / RaBitQ create)</td>
-<td>C API gaps — <a href="../../reference/native-api-coverage/">Native API coverage</a>.</td>
+<td><code>NotSupportedException</code> (HNSW-RaBitQ create / <code>VectorUint8</code> vectors)</td>
+<td>C API gaps: <code>zvec_index_params_create</code> has no <code>HNSW_RABITQ</code> constructor, and native DML has no <code>VECTOR_UINT8</code> field path. Group-by is supported since 0.9.0 — <a href="../../reference/native-api-coverage/">Native API coverage</a>.</td>
+</tr>
+<tr>
+<td><code>ZVecNativeException</code> <code>InvalidArgument</code> on a read-only collection</td>
+<td>The collection was opened with <code>ZVecCollectionOptions.ReadOnly = true</code>; native rejects writes with "is opened in read-only mode". Open writable, flush/close, then reopen read-only (WAL rule B5) — <a href="../di/">Collection lifecycle</a>.</td>
+</tr>
+<tr>
+<td><code>NotSupportedException</code> for a single sparse-vector query</td>
+<td>Sparse vectors are bound only on native sub-queries, and multi-query requires <strong>at least two</strong> sub-queries. Pass dense + sparse (or two sparse) sub-queries to <code>Query(IReadOnlyList&lt;ZVecQuery&gt;, ...)</code>; a one-item list throws <code>ArgumentException</code> — <a href="../hybrid-fts/">Hybrid search</a>.</td>
+</tr>
+<tr>
+<td><code>ZVecNativeException</code> <code>InvalidArgument</code> for an identifier</td>
+<td>Native limits: document id ≤ 1024 UTF-8 bytes; collection name 1–256 UTF-8 bytes; field names are ASCII <code>[A-Za-z0-9_-]</code>, ≤ 64 bytes, and cannot be reserved <code>_zvec_*</code> names. Shorten/rename the identifier.</td>
+</tr>
+<tr>
+<td>DiskANN env vars rejected on macOS</td>
+<td><code>ZVEC_DISKANN_READ_CACHE_MIB</code> must be an integer in <code>[0, 1024]</code>; <code>ZVEC_DISKANN_READ_WORKERS</code> in <code>[1, 32]</code>. These are startup-only macOS knobs; unset or fix them and restart — <a href="../../concepts/diskann/">DiskANN env vars</a>.</td>
+</tr>
+<tr>
+<td>DiskANN paging slow on macOS</td>
+<td>Tune the macOS read path with <code>ZVEC_DISKANN_READ_CACHE_MIB</code> (MiB, default <strong>32</strong>, <code>0</code> disables the cache) and <code>ZVEC_DISKANN_READ_WORKERS</code> (default <strong>12</strong>). Read at indexer creation; Windows/Linux ignore them — <a href="../../concepts/diskann/">DiskANN</a>.</td>
 </tr>
 </tbody>
 </table>

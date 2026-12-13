@@ -1551,7 +1551,7 @@
 
 <h1 id="diskann">DiskANN<a class="headerlink" href="#diskann" title="Permanent link">&para;</a></h1>
 <h2 id="intuition">Intuition<a class="headerlink" href="#intuition" title="Permanent link">&para;</a></h2>
-<p><strong>DiskANN</strong> builds a graph index designed for <strong>SSD / disk-resident</strong> corpora that do not fit comfortably in RAM. Search walks a proximity graph while streaming compressed or paged vector data from disk. On Linux, ZVec may use <strong>libaio</strong> for async I/O and falls back to synchronous <code>pread</code> when it is absent.</p>
+<p><strong>DiskANN</strong> builds a graph index designed for <strong>SSD / disk-resident</strong> corpora that do not fit comfortably in RAM. Search walks a proximity graph while streaming compressed or paged vector data from disk. Windows uses overlapped I/O, Linux may use <strong>io_uring</strong> / <strong>libaio</strong> and falls back to synchronous <code>pread</code> when they are absent, and macOS uses <code>pread</code>.</p>
 <h2 id="math">Math<a class="headerlink" href="#math" title="Permanent link">&para;</a></h2>
 <p>Construction grows a directed graph with out-degree capped by <span class="arithmatex">\(R\)</span> (max degree). Candidate expansion uses a search list of size <span class="arithmatex">\(L\)</span> (list size). Product Quantization (PQ) can compress vectors into <span class="arithmatex">\(m\)</span> subspaces (chunks); distances are approximated in code space, often with a short full-precision refine.</p>
 <p>Schematic neighbor prune (Vamana-style <span class="arithmatex">\(\alpha\)</span>-prune is related; DiskANN variants differ by paper/engine):</p>
@@ -1569,7 +1569,7 @@
     corpus --&gt; graphBuild
     corpus --&gt; pq
   end
-  subgraph searchPhase ["Search on Linux"]
+  subgraph searchPhase ["Search"]
     q[Query]
     ram["Hot graph and caches"]
     ssd["SSD pages via aio or pread"]
@@ -1581,10 +1581,8 @@
   graphBuild --&gt; ram
   pq --&gt; ssd</code></pre>
 <pre class="mermaid"><code>flowchart LR
-  win["Windows macOS mobile"]
-  linux[Linux RID]
-  win --&gt;|"SDK gate"| pns[PlatformNotSupportedException]
-  linux --&gt; native["zvec_c_api DiskANN"]</code></pre>
+  os["Windows / Linux / macOS / Android / iOS (64-bit)"] --&gt; native["zvec_c_api DiskANN"]
+  x32["32-bit process"] --&gt;|"SDK gate"| pns[PlatformNotSupportedException]</code></pre>
 <h2 id="citations">Citations<a class="headerlink" href="#citations" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Jayaram Subramanya et al., <em>DiskANN: Fast Accurate Billion-point Nearest Neighbor Search on a Single Node</em> (NeurIPS 2019)</li>
@@ -1634,11 +1632,15 @@
 </tr>
 <tr>
 <td>Platform</td>
-<td><strong>Linux only</strong> — non-Linux throws <code>PlatformNotSupportedException</code> before native</td>
+<td>64-bit Windows/Linux/macOS/Android/iOS (x64 or ARM64); 32-bit throws <code>PlatformNotSupportedException</code> before native</td>
 </tr>
 <tr>
 <td>I/O</td>
-<td>libaio optional (<code>dlopen</code>); else synchronous <code>pread</code></td>
+<td>Windows overlapped; Linux optional <code>io_uring</code>/<code>libaio</code> else <code>pread</code>; macOS <code>pread</code></td>
+</tr>
+<tr>
+<td>macOS read tuning</td>
+<td><code>ZVEC_DISKANN_READ_CACHE_MIB</code> (0–1024 MiB, default 32), <code>ZVEC_DISKANN_READ_WORKERS</code> (1–32, default 12) — see <a href="../../concepts/diskann/">Concepts: DiskANN</a></td>
 </tr>
 </tbody>
 </table>

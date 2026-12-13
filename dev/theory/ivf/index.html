@@ -1600,16 +1600,20 @@
 <td><code>ZVecDefaults.Ivf.MetricType</code> = <strong>L2</strong></td>
 </tr>
 <tr>
-<td>Centroids</td>
-<td><code>CentroidsNum</code> = <strong>256</strong></td>
+<td><code>Nlist</code> (canonical; <code>CentroidsNum</code> is an obsolete alias)</td>
+<td><strong>1024</strong></td>
 </tr>
 <tr>
-<td><code>Nlist</code></td>
-<td><strong>16</strong></td>
+<td><code>NIters</code></td>
+<td><strong>10</strong></td>
+</tr>
+<tr>
+<td>Build <code>UseSoar</code></td>
+<td><strong>false</strong></td>
 </tr>
 <tr>
 <td>Build <code>Nprobe</code> field</td>
-<td><strong>8</strong> (<code>ZVecDefaults.Ivf.Nprobe</code>)</td>
+<td><strong>10</strong> (<code>ZVecDefaults.Ivf.Nprobe</code>)</td>
 </tr>
 <tr>
 <td>Query</td>
@@ -1617,7 +1621,7 @@
 </tr>
 <tr>
 <td>Default query <span class="arithmatex">\(n_{\mathrm{probe}}\)</span></td>
-<td><code>ZVecDefaults.Query.IvfNprobe</code> = <strong>8</strong></td>
+<td><code>ZVecDefaults.Query.IvfNprobe</code> = <strong>10</strong></td>
 </tr>
 <tr>
 <td>Scale factor</td>
@@ -1629,6 +1633,11 @@
 </tr>
 </tbody>
 </table>
+<blockquote>
+<p><strong>0.9.0 upgrade delta:</strong> the native build changed from <strong>256 lists / 0 iterations</strong> to
+<strong>1024 lists / 10 iterations</strong>, and the default query <span class="arithmatex">\(n_{\mathrm{probe}}\)</span> changed from <strong>8</strong>
+to <strong>10</strong>. These defaults match zvec <code>v0.9.0</code> <code>constants.h</code>.</p>
+</blockquote>
 <p>Tune query <code>Nprobe</code> upward if recall is low; measure latency on your corpus.</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
