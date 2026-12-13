@@ -554,6 +554,21 @@ public static class ZVecDefaults
         /// <summary>Message shown when a document id referenced by a query was not found. Arg: document id.</summary>
         public const string QueryDocumentNotFound = "Document '{0}' was not found.";
 
+        /// <summary>
+        /// Message shown when a single <see cref="ZVecQuery"/> carries
+        /// <see cref="ZVecQuery.SparseVector"/>. Sparse vectors are only exposed on native sub-queries,
+        /// and zvec <c>v0.9.0</c> multi-query requires at least two sub-queries.
+        /// </summary>
+        public const string SparseVectorRequiresMultiQuery =
+            "A single sparse-vector query is not expressible in the zvec v0.9.0 C API: sparse vectors are bound only on sub-queries, and multi-query requires at least two sub-queries. Pass a dense + sparse (or two sparse) sub-query list to Query(IReadOnlyList<ZVecQuery>, ...), or query a dense field.";
+
+        /// <summary>
+        /// Message shown when a multi-query receives fewer than two sub-queries (native
+        /// <c>CollectionImpl::query_unsafe</c> rejects <c>queries.size() &lt; 2</c>).
+        /// </summary>
+        public const string MultiQueryRequiresAtLeastTwo =
+            "A multi-query requires at least two sub-queries (zvec v0.9.0 native rejects queries.size() < 2). Add another sub-query, or call the single-query Query/QueryAsync overload for one query.";
+
         /// <summary>Message shown when a query field is missing on a fetched document. Args: field name, document id.</summary>
         public const string QueryFieldNotOnDocument =
             "Field '{0}' was not found on document '{1}'.";

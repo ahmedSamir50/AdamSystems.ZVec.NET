@@ -10,6 +10,13 @@ public sealed class ZVecQuery
     public ReadOnlyMemory<float>? Vector { get; init; }
 
     /// <summary>Optional sparse vector query representation as {dimension_index: weight}.</summary>
+    /// <remarks>
+    /// Sparse vectors are bound only on native sub-queries in the zvec <c>v0.9.0</c> C API, and a
+    /// multi-query requires at least two sub-queries. A single <see cref="ZVecQuery"/> carrying
+    /// <see cref="SparseVector"/> is therefore rejected with <see cref="NotSupportedException"/>.
+    /// Use <c>Query(IReadOnlyList&lt;ZVecQuery&gt;, ...)</c> with at least two sub-queries (for
+    /// example dense + sparse) instead.
+    /// </remarks>
     public IReadOnlyDictionary<int, float>? SparseVector { get; init; }
 
     /// <summary>Optional document ID to search for similar documents based on an existing document.</summary>

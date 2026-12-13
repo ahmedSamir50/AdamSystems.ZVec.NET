@@ -75,6 +75,9 @@ public interface IZvecCollectionQueries
     /// <remarks>
     /// Multi-query defaults <c>includeVector</c> to <c>false</c> (matching native). Mixed vector+FTS
     /// sub-queries cannot include dense vectors because the FTS result batch has no vector column.
+    /// At least two sub-queries are required (native <c>CollectionImpl::query_unsafe</c> rejects
+    /// <c>queries.size() &lt; 2</c>); a single-item list throws <see cref="ArgumentException"/>.
+    /// Sparse vectors are supported on sub-queries here.
     /// </remarks>
     IReadOnlyList<ZVecDoc> Query(IReadOnlyList<ZVecQuery> queries, int topk = 10, ZVecReranker? reranker = null, string? filter = null, bool includeVector = false);
 

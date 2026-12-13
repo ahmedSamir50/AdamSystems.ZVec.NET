@@ -80,6 +80,19 @@ deprecated with a pointer to `0.9.0`:
 - Enums: `VectorUint8 = 28` (metadata-only), `PQ = 8`, `UniformUint7/8/4 = 5/6/7`,
   FTS `code` filter = `3`, `ZVecIoBackendType` 0–3.
 
+### Fixed
+
+- **Single sparse-vector queries now fail fast with actionable guidance.** zvec `v0.9.0` binds
+  sparse vectors only on sub-queries, and native multi-query requires at least two sub-queries.
+  `Query(ZVecQuery, ...)` with `SparseVector` now throws `NotSupportedException`
+  (`ZVecDefaults.Errors.SparseVectorRequiresMultiQuery`) instead of the confusing native
+  `MultiQuery requires at least 2 sub-queries, got 1` error. A one-item multi-query list throws
+  `ArgumentException` (`MultiQueryRequiresAtLeastTwo`). Use dense + sparse (or two sparse)
+  sub-queries.
+- **DiskANN docs corrected:** supported on every 64-bit Windows/Linux/macOS/Android/iOS target
+  (not Linux-only), plus macOS read tuning via `ZVEC_DISKANN_READ_CACHE_MIB` and
+  `ZVEC_DISKANN_READ_WORKERS`.
+
 ### Planned (post-0.9.0)
 
 - Restrict `V070ApiIntegrationTests` IVF-RaBitQ skip to **Linux x64** (Linux ARM64 currently can run then hit the RaBitQ Arm gate)

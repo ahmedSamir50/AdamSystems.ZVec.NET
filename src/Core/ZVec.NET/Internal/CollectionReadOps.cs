@@ -247,8 +247,7 @@ internal sealed class CollectionReadOps
         ValidateSingleQueryOutputFields(query);
 
         query = PrepareQuery(query);
-        if (RequiresMultiQuery(query))
-            return QueryPrepared([query], topk, reranker: null, filter, includeVector, query.OutputFields);
+        ThrowIfSingleSparseQuery(query);
 
         nint handle = _ctx.DangerousHandle;
         _ctx.Gate.EnterRead();
@@ -296,8 +295,7 @@ internal sealed class CollectionReadOps
         CancellationToken ct)
     {
         query = await PrepareQueryAsync(query, ct).ConfigureAwait(false);
-        if (RequiresMultiQuery(query))
-            return await QueryPreparedAsync([query], topk, reranker: null, filter, includeVector, query.OutputFields, ct).ConfigureAwait(false);
+        ThrowIfSingleSparseQuery(query);
 
         nint handle = _ctx.DangerousHandle;
         await _ctx.Gate.EnterReadAsync(ct).ConfigureAwait(false);
@@ -338,6 +336,7 @@ internal sealed class CollectionReadOps
     {
         _ctx.ThrowIfDisposed();
         if (queries is null || queries.Count == 0) return [];
+        ThrowIfTooFewSubQueries(queries);
 
         var resolvedOutputFields = ResolveMultiQueryOutputFields(queries, outputFields);
 
@@ -374,6 +373,7 @@ internal sealed class CollectionReadOps
         if (queries is null || queries.Count == 0)
             return new ValueTask<IReadOnlyList<ZVecDoc>>([]);
         if (ct.IsCancellationRequested) return ValueTask.FromCanceled<IReadOnlyList<ZVecDoc>>(ct);
+        ThrowIfTooFewSubQueries(queries);
 
         var resolvedOutputFields = ResolveMultiQueryOutputFields(queries, outputFields);
 
@@ -699,8 +699,27 @@ internal sealed class CollectionReadOps
         }
     }
 
-    private static bool RequiresMultiQuery(ZVecQuery query) =>
-        query.SparseVector is { Count: > 0 };
+    /// <summary>
+    /// Sparse vectors are bound only on native sub-queries, and multi-query requires at least two
+    /// sub-queries in zvec v0.9.0 (<c>CollectionImpl::query_unsafe</c>), so a single sparse query
+    /// has no native representation. Fail with actionable guidance instead of a confusing
+    /// <c>MultiQuery requires at least 2 sub-queries, got 1</c> native error.
+    /// </summary>
+    private static void ThrowIfSingleSparseQuery(ZVecQuery query)
+    {
+        if (query.SparseVector is { Count: > 0 })
+            throw new NotSupportedException(ZVecDefaults.Errors.SparseVectorRequiresMultiQuery);
+    }
+
+    private static void ThrowIfTooFewSubQueries(IReadOnlyList<ZVecQuery> queries)
+    {
+        if (queries.Count == 1)
+        {
+            throw new ArgumentException(
+                ZVecDefaults.Errors.MultiQueryRequiresAtLeastTwo,
+                nameof(queries));
+        }
+    }
 
     private unsafe IReadOnlyList<ZVecDoc> FetchCore(
         ReadOnlySpan<string> pks,
