@@ -45,7 +45,7 @@ public class NativeCallerCoverageIntegrationTests : IClassFixture<ZVecRealNative
                     Name = "embedding",
                     DataType = ZVecDataType.VectorFp32,
                     Dimension = 4,
-                    IndexParam = new ZVecIvfIndexParam { CentroidsNum = 4 }
+                    IndexParam = new ZVecIvfIndexParam { Nlist = 4 }
                 }
             ]
         };

@@ -26,15 +26,22 @@ public static class ZVecDefaults
     }
 
     /// <summary>Default parameters for HNSW index.</summary>
+    /// <remarks>
+    /// <b>Intentional divergence from zvec <c>v0.9.0</c>:</b> upstream <c>constants.h</c> uses
+    /// <c>M = 50</c> and <c>EfConstruction = 500</c>, while this SDK keeps <c>M = 16</c> and
+    /// <c>EfConstruction = 200</c> for a lighter memory/build footprint on embedded, edge, and
+    /// .NET hosts. <c>EfSearch = 300</c> matches upstream. Set <see cref="ZVecHnswIndexParam.M"/>
+    /// and <see cref="ZVecHnswIndexParam.EfConstruction"/> explicitly for upstream-equivalent builds.
+    /// </remarks>
     public static class Hnsw
     {
         /// <summary>Default metric type: Cosine similarity.</summary>
         public const ZVecMetricType MetricType = ZVecMetricType.Cosine;
 
-        /// <summary>Default number of bi-directional links (M): 16.</summary>
+        /// <summary>Default number of bi-directional links (M): 16 (intentional divergence; upstream 50).</summary>
         public const int M = 16;
 
-        /// <summary>Default size of dynamic candidate list during construction: 200.</summary>
+        /// <summary>Default size of dynamic candidate list during construction: 200 (intentional divergence; upstream 500).</summary>
         public const int EfConstruction = 200;
 
         /// <summary>Default quantization type: Undefined (no quantization).</summary>
@@ -42,15 +49,21 @@ public static class ZVecDefaults
     }
 
     /// <summary>Default parameters for HNSW with RaBitQ quantization index.</summary>
+    /// <remarks>
+    /// <b>Intentional divergence from zvec <c>v0.9.0</c>:</b> upstream <c>constants.h</c> uses
+    /// <c>M = 50</c> and <c>EfConstruction = 500</c>, while this SDK keeps <c>M = 16</c> and
+    /// <c>EfConstruction = 200</c> for a lighter memory/build footprint on embedded, edge, and
+    /// .NET hosts. Set the properties explicitly for upstream-equivalent builds.
+    /// </remarks>
     public static class HnswRabitq
     {
         /// <summary>Default metric type: Cosine similarity.</summary>
         public const ZVecMetricType MetricType = ZVecMetricType.Cosine;
 
-        /// <summary>Default number of bi-directional links (M): 16.</summary>
+        /// <summary>Default number of bi-directional links (M): 16 (intentional divergence; upstream 50).</summary>
         public const int M = 16;
 
-        /// <summary>Default size of dynamic candidate list during construction: 200.</summary>
+        /// <summary>Default size of dynamic candidate list during construction: 200 (intentional divergence; upstream 500).</summary>
         public const int EfConstruction = 200;
 
         /// <summary>Default total bits for quantization: 7.</summary>
@@ -79,20 +92,33 @@ public static class ZVecDefaults
         public const int SampleCount = 0;
     }
 
-    /// <summary>Default parameters for IVF (Inverted File) index.</summary>
+    /// <summary>
+    /// Default parameters for IVF (Inverted File) index, aligned with zvec <c>v0.9.0</c>
+    /// <c>constants.h</c> (<c>n_list = 1024</c>, <c>n_iters = 10</c>, <c>nprobe = 10</c>).
+    /// </summary>
     public static class Ivf
     {
         /// <summary>Default metric type: L2 (Euclidean) distance.</summary>
         public const ZVecMetricType MetricType = ZVecMetricType.L2;
 
-        /// <summary>Default number of centroids: 256.</summary>
-        public const int CentroidsNum = 256;
+        /// <summary>Default nlist parameter (number of cluster units): 1024.</summary>
+        public const int Nlist = 1024;
 
-        /// <summary>Default nlist parameter (number of cluster units): 16.</summary>
-        public const int Nlist = 16;
+        /// <summary>
+        /// Obsolete alias for <see cref="Nlist"/>. In 0.9.0 <c>Nlist</c> is the canonical value
+        /// passed to <c>zvec_index_params_set_ivf_params</c>.
+        /// </summary>
+        [Obsolete("Use Nlist instead.")]
+        public const int CentroidsNum = Nlist;
 
-        /// <summary>Default nprobe parameter (number of clusters to query): 8.</summary>
-        public const int Nprobe = 8;
+        /// <summary>Default nprobe parameter (number of clusters to query): 10.</summary>
+        public const int Nprobe = 10;
+
+        /// <summary>Default number of k-means training iterations: 10.</summary>
+        public const int NIters = 10;
+
+        /// <summary>Default SOAR (spilling) build mode: false.</summary>
+        public const bool UseSoar = false;
 
         /// <summary>Default quantization type: Undefined.</summary>
         public const ZVecQuantizeType QuantizeType = ZVecQuantizeType.Undefined;
@@ -144,8 +170,8 @@ public static class ZVecDefaults
         /// <summary>Default whether to use ID map: false.</summary>
         public const bool UseIdMap = false;
 
-        /// <summary>Default Vamana two-pass graph build: disabled.</summary>
-        public const bool TwoPassBuild = false;
+        /// <summary>Default Vamana two-pass graph build: enabled (zvec 0.7+ / <c>v0.9.0</c> default).</summary>
+        public const bool TwoPassBuild = true;
     }
 
     /// <summary>Default parameters for Flat (brute-force) index.</summary>
@@ -161,8 +187,8 @@ public static class ZVecDefaults
     /// <summary>Default parameters for Inverted index (scalars).</summary>
     public static class Invert
     {
-        /// <summary>Default whether to enable range optimization: false.</summary>
-        public const bool EnableRangeOptimization = false;
+        /// <summary>Default whether to enable range optimization: true (cached scalar range bitmaps).</summary>
+        public const bool EnableRangeOptimization = true;
 
         /// <summary>Default whether to enable extended wildcard search: false.</summary>
         public const bool EnableExtendedWildcard = false;
@@ -243,6 +269,35 @@ public static class ZVecDefaults
     {
         /// <summary>Default quantizer random rotation (INT8/INT4): disabled.</summary>
         public const bool EnableRotate = false;
+    }
+
+    /// <summary>
+    /// Default parameters for IVF Product Quantization (PQ4/PQ8), aligned with zvec
+    /// <c>v0.9.0</c> <c>QuantizerParam</c> defaults (8 / 8 / false / false / 5 / 4).
+    /// </summary>
+    /// <remarks>
+    /// PQ is IVF-only in 0.9.0; see <see cref="ZVecPqQuantizerParams"/> and
+    /// <see cref="ZVecIvfIndexParam.PqParams"/>.
+    /// </remarks>
+    public static class Pq
+    {
+        /// <summary>Default number of PQ chunks (sub-vectors): 8.</summary>
+        public const int NumChunk = 8;
+
+        /// <summary>Default bits per chunk (PQ8): 8.</summary>
+        public const int NumBits = 8;
+
+        /// <summary>Default OPQ learned rotation: disabled.</summary>
+        public const bool EnableRotate = false;
+
+        /// <summary>Default FastScan mode (PQ4-only): disabled.</summary>
+        public const bool FastScan = false;
+
+        /// <summary>Default OPQ training iterations: 5.</summary>
+        public const int OpqIter = 5;
+
+        /// <summary>Default per-chunk PQ training iterations: 4.</summary>
+        public const int OpqPqIter = 4;
     }
 
     /// <summary>Filter expression tokens and formatting characters for <c>ZVecFilterBuilder</c>.</summary>
@@ -370,15 +425,8 @@ public static class ZVecDefaults
     /// <summary>Centralized error message strings.</summary>
     public static class Errors
     {
-        /// <summary>Message shown when write lock is re-entered on the same context.</summary>
-        public const string WriteLockReentrancyNotSupported = "Write lock reentrancy is not supported.";
-
         /// <summary>Message shown when a collection operation is attempted before the factory is initialized.</summary>
         public const string FactoryNotInitialized = "ZVecFactory is not initialized. Call Initialize() or InitializeAsync() first.";        
-
-        /// <summary>Message shown when Destroy is called more than once on a collection.</summary>
-        public const string CollectionAlreadyDestroyed = "This collection has already been destroyed.";
-
         /// <summary>Message shown when Destroy is called after Dispose has already closed the handle.</summary>
         public const string DestroyAfterDispose =
             "Cannot destroy a collection that has already been disposed (closed). Dispose closes the handle without deleting on-disk data; Destroy must be called instead of Dispose when deletion is required.";
@@ -440,6 +488,13 @@ public static class ZVecDefaults
         /// <summary>Message shown when trying to register a collection via DI without a path.</summary>
         public const string CollectionPathRequired = "Collection path must be provided.";
         public const string CollectionSchemaRequired = "Collection schema must be provided when Create is true.";
+
+        /// <summary>
+        /// Message shown when a 0.9.0 interface member is not overridden by a custom implementation.
+        /// The member ships with a throwing default interface implementation for source compatibility.
+        /// </summary>
+        public const string InterfaceMemberRequiresImplementation =
+            "Interface member '{0}' requires an explicit implementation. ZVec.NET 0.9.0 added this member with a throwing default interface implementation so existing custom implementations keep compiling; override it on your implementation to use it.";
 
         /// <summary>Message shown when the native library fails to allocate a multi-query.</summary>
         public const string NativeMultiQueryCreateFailed = "Failed to create native multi-query.";
@@ -507,9 +562,6 @@ public static class ZVecDefaults
         public const string UnsupportedQueryParamsType =
             "Query parameter type '{0}' is not supported by the native query builder.";
 
-        /// <summary>Message shown when a collection/field/vector name is null, empty, or whitespace.</summary>
-        public const string NameRequired = "Name cannot be empty or whitespace.";
-
         /// <summary>Message shown when a vector dimension is not strictly positive.</summary>
         public const string VectorDimensionMustBePositive = "Vector dimension must be strictly positive.";
 
@@ -517,14 +569,8 @@ public static class ZVecDefaults
         public const string MaxDocCountPerSegmentOutOfRange =
             "Max document count per segment must be in the range [1000, 2147483647] (native MAX_DOC_COUNT_PER_SEGMENT_MIN_THRESHOLD = 1000).";
 
-        /// <summary>Message shown when <c>ZVecFilterBuilder.Where</c> receives an unsupported compare operator.</summary>
-        public const string UnsupportedCompareOp = "Unsupported compare operator {0}.";
-
         /// <summary>Message shown when a filter field name is null, empty, or whitespace.</summary>
         public const string FilterFieldNameRequired = "Filter field name cannot be empty or whitespace.";
-
-        /// <summary>Message shown when a LIKE pattern is null.</summary>
-        public const string FilterLikePatternRequired = "LIKE pattern cannot be null.";
 
         /// <summary>Message shown when an IN/CONTAIN values array is null.</summary>
         public const string FilterValuesRequired = "Values cannot be null.";

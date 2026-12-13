@@ -1,12 +1,13 @@
 # Native runtime assets
 
-CI and local scripts deploy `zvec_c_api` shared libraries here:
+`src/Core/ZVec.NET/runtimes/{rid}/native/` is the NuGet native payload.
 
-```text
-runtimes/{rid}/native/zvec_c_api.dll          # Windows
-runtimes/{rid}/native/libzvec_c_api.so        # Linux / Android
-runtimes/{rid}/native/libzvec_c_api.dylib     # macOS / iOS / Mac Catalyst
-```
+- **11 prebuilt RIDs** are staged by `build/ci/fetch-prebuilt-natives.ps1` / `.sh`
+  from hash-pinned upstream ZVec `v0.9.0` SDK archives.
+- **`android-x64`** is source-built by `build/ci/build-android.sh x86_64`
+  (NDK r26d, API 34); upstream publishes no x86_64 Android archive.
+- **12 shipped RIDs total.** Do not hand-edit binaries; regenerate with the
+  scripts above. See `build/ci/README.md` for the manifest and validation rules.
 
-See `build/ci/deploy-native.sh` / `.ps1` and GitHub Actions workflows.
-Binaries are produced by CI; do not commit large multi-RID binaries unless intentionally vendoring a single local RID for development.
+Platform file names: `zvec_c_api.dll` (Windows), `libzvec_c_api.so`
+(Linux/Android), `libzvec_c_api.dylib` (macOS/iOS).

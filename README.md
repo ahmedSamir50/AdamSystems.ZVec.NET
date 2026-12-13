@@ -5,7 +5,7 @@
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![.NET](https://img.shields.io/badge/.NET-8%20%7C%209%20%7C%2010-512bd4.svg)](https://dotnet.microsoft.com/)
 
-> **Beta** — `1.0.0-beta.6+zvec.0.7.0`. Native AOT compatible. APIs may still evolve. PackageId **`ZVec.NET`** on nuget.org (tag `v1.0.0-beta.6`). Distinct from the unrelated NuGet package named [`Zvec`](https://www.nuget.org/packages/Zvec).
+> **Stable** — `0.9.0+zvec.0.9.0`. Native AOT compatible. PackageId **`ZVec.NET`** on nuget.org (tag `v0.9.0`). This version line replaces the `1.0.0-beta.x` train; see [Migrating from `1.0.0-beta.x`](#migrating-from-100-betax--090). Distinct from the unrelated NuGet package named [`Zvec`](https://www.nuget.org/packages/Zvec).
 
 **Production .NET SDK for [Alibaba ZVec](https://github.com/alibaba/zvec)** — DI, typed ODM, async, SafeHandles, full indexes/FTS, and mobile RIDs. Not a thin P/Invoke wrapper.
 
@@ -41,7 +41,7 @@
 | **Sync + Async APIs** | Lowest-latency sync for batch jobs; async `ValueTask` for ASP.NET Core (cooperative cancel; no thread-pool offload today) |
 | **Pin-based vector pipelines** | `ReadOnlyMemory<float>` on hot paths — no intermediate `float[]` copies on the query pin path |
 | **Safe native lifecycle** | Collection handles owned by `SafeZvecHandle` (close-only); `Dispose` closes, `Destroy` deletes then closes; `Shutdown` disposes all tracked open collections before `zvec_shutdown` |
-| **Cross-platform natives** | Single NuGet `ZVec.NET` with `runtimes/{rid}/native/` for **win-x64**, **linux-x64**, **osx-arm64**, **android-arm64/x64** in beta |
+| **Cross-platform natives** | Single NuGet `ZVec.NET` with `runtimes/{rid}/native/` for **12 RIDs** — Windows x64/ARM64, Linux glibc+musl x64/ARM64, macOS x64/ARM64, Android ARM64/source-built x64, iOS device/simulator ARM64 |
 | **Native AOT ready** | `<IsAotCompatible>true</IsAotCompatible>` — publish AOT without IL warnings; consumer POCOs need no annotations |
 | **Full ZVec DB coverage** | HNSW, Flat, IVF, HNSW-RaBitQ, DiskANN, Vamana, Invert, FTS indexes; hybrid search; schema evolution; in-DB RRF/Weighted rerankers |
 | **Idiomatic C#** | .NET naming guidelines, `ValueTask`, `CancellationToken`, fluent builders |
@@ -55,7 +55,7 @@ Both wrap Alibaba ZVec. Prefer **`ZVec.NET`** for ASP.NET / MAUI / app code; the
 | Surface | Sync P/Invoke helpers | DI + typed ODM + sync/async |
 | Vectors | `float[]` | `ReadOnlyMemory<float>` pin path |
 | Indexes | HNSW / IVF / Flat / Invert | + RaBitQ, DiskANN, Vamana, FTS |
-| Platforms | Desktop + Android + iOS HARD RIDs; Catalyst in Pack (soft CI); net8 / net9 / net10 |
+| Platforms | 12 RIDs (desktop + Android + iOS); net8 / net9 / net10 |
 | Lifecycle | Dispose each document | SafeHandle collections; factory shutdown |
 
 Install this SDK as **`ZVec.NET`** — not `Zvec`.
@@ -78,38 +78,24 @@ Install this SDK as **`ZVec.NET`** — not `Zvec`.
 
 Managed TFMs are `net8.0` / `net9.0` / `net10.0` (samples need .NET 10). Natives ship under `runtimes/{rid}/native/`.
 
-**Why some RIDs are missing:** not unfinished C# P/Invoke — **building Alibaba zvec’s bundled C++ third parties** (mainly Apache Arrow and FastPFOR/SIMDe, plus host `protoc` on some mobile/cross paths, and on Apple Lz4/Arrow/RocksDB macabi). Desktop ARM/Intel optional paths use **native GHA runners** (`ubuntu-24.04-arm`, `macos-15-intel`). ZVec.NET applies [CI-only patches](https://github.com/ahmedSamir50/AdamSystems.ZVec.NET/tree/main/build/ci/patches) (not pushed to alibaba/zvec). A RID is pack-required when CI is hard-green **and** Pack always places the binary under `runtimes/{rid}/native/`. Engineering detail: [build/ci/README.md](https://github.com/ahmedSamir50/AdamSystems.ZVec.NET/blob/main/build/ci/README.md#rid-ship-gate).
+`0.9.0` ships **12 RIDs**: **11 prebuilt** upstream ZVec `v0.9.0` SDK archives, hash-pinned in [`build/ci/zvec-prebuilt.json`](https://github.com/ahmedSamir50/AdamSystems.ZVec.NET/blob/main/build/ci/zvec-prebuilt.json), plus a **source-built `android-x64`** (NDK r26d, API 34) because upstream publishes no x86_64 Android archive. Engineering detail: [build/ci/README.md](https://github.com/ahmedSamir50/AdamSystems.ZVec.NET/blob/main/build/ci/README.md#rid-ship-gate).
 
-#### Supported in `1.0.0-beta.3.1`
+| RID | Native file | Source | Status |
+|-----|-------------|--------|--------|
+| `win-x64` | `zvec_c_api.dll` | Upstream prebuilt | Ship |
+| `win-arm64` | `zvec_c_api.dll` | Upstream prebuilt | Ship (**new in 0.9.0**) |
+| `linux-x64` | `libzvec_c_api.so` | Upstream prebuilt | Ship |
+| `linux-arm64` | `libzvec_c_api.so` | Upstream prebuilt | Ship |
+| `linux-musl-x64` | `libzvec_c_api.so` | Upstream prebuilt | Ship (**new in 0.9.0**) |
+| `linux-musl-arm64` | `libzvec_c_api.so` | Upstream prebuilt | Ship (**new in 0.9.0**) |
+| `osx-x64` | `libzvec_c_api.dylib` | Upstream prebuilt | Ship |
+| `osx-arm64` | `libzvec_c_api.dylib` | Upstream prebuilt | Ship |
+| `android-arm64` | `libzvec_c_api.so` | Upstream prebuilt | Ship |
+| `android-x64` | `libzvec_c_api.so` | **Source-built** (NDK r26d, API 34) | Ship (x86_64 emulators) |
+| `ios-arm64` | `libzvec_c_api.dylib` | Upstream prebuilt | Ship |
+| `iossimulator-arm64` | `libzvec_c_api.dylib` | Upstream prebuilt | Ship |
 
-| RID | Native file | Status |
-|-----|-------------|--------|
-| `win-x64` | `zvec_c_api.dll` | Pack-required |
-| `linux-x64` | `libzvec_c_api.so` | Pack-required |
-| `osx-arm64` | `libzvec_c_api.dylib` | Pack-required |
-| `android-arm64`, `android-x64` | `libzvec_c_api.so` | Intended ship RID (NDK CI soft-fail at the time) |
-
-Shipped before the Linux teardown ownership fix ([alibaba/zvec#619](https://github.com/alibaba/zvec/issues/619) binding side).
-
-#### Supported in `1.0.0-beta.4` (pack-required; same set since beta.3.2)
-
-| RID | Native file | Status |
-|-----|-------------|--------|
-| `win-x64` | `zvec_c_api.dll` | Desktop HARD |
-| `linux-x64` | `libzvec_c_api.so` | Desktop HARD |
-| `linux-arm64` | `libzvec_c_api.so` | Desktop HARD (`ubuntu-24.04-arm`) |
-| `osx-arm64` | `libzvec_c_api.dylib` | Desktop HARD |
-| `osx-x64` | `libzvec_c_api.dylib` | Desktop HARD (`macos-15-intel`) |
-| `android-arm64`, `android-x64` | `libzvec_c_api.so` | Mobile HARD |
-| `ios-arm64`, `iossimulator-arm64` | `libzvec_c_api.dylib` | Mobile HARD |
-
-**Included in Pack from beta.3.2** ([run 30311588652](https://github.com/ahmedSamir50/AdamSystems.ZVec.NET/actions/runs/30311588652)); CI remains **soft** until a later release promotes it to pack-required HARD: `maccatalyst-arm64` — Mac Catalyst / MAUI (`macabi`).
-
-#### Not yet shipped — cause and unblock
-
-| RID | Native file | Real reason | Unblock when |
-|-----|-------------|-------------|--------------|
-| `win-arm64` | `zvec_c_api.dll` | MSVC: `ailego` CMake `if(MSVC) return()` skips `zvec_ailego` while shared still required ([alibaba/zvec#622](https://github.com/alibaba/zvec/issues/622)). FastPFOR SIMDe / Arrow PCG CI patches may still be needed afterward. | Optional CI hard-green + always in nupkg |
+**Dropped in `0.9.0`:** `maccatalyst-arm64` — upstream `v0.9.0` publishes no Mac Catalyst archive. This is the only consumer-breaking RID change; MAUI apps targeting Mac Catalyst must stay on the `1.0.0-beta.x` train or ship their own native binary.
 
 #### Never supported / feature limits (not a RID packaging issue)
 
@@ -119,7 +105,7 @@ Shipped before the Linux teardown ownership fix ([alibaba/zvec#619](https://gith
 | **HNSW-RaBitQ on Windows ARM64 / Android-iOS x64 / 32-bit** | Upstream builds RaBitQ for Windows x64, Linux/macOS x64+ARM64, and Android/iOS ARM64; stub libraries elsewhere. SDK throws `PlatformNotSupportedException` before native call — see [Index Types](#index-types) |
 | **DiskANN on 32-bit** | DiskANN requires a 64-bit Windows/Linux/macOS/Android/iOS process; libaio/io_uring are optional (pread fallback). Same SDK gate — see [Index Types](#index-types) |
 
-Package size grows with each RID. There is **no** fixed 50 MB gate — see pack workflow / release notes for measured size.
+Package size grows with each RID. Pack enforces a **250 MiB** package cap (see the plan / release notes for the measured size).
 
 ---
 
@@ -128,10 +114,29 @@ Package size grows with each RID. There is **no** fixed 50 MB gate — see pack 
 ### Install
 
 ```bash
-dotnet add package ZVec.NET --version 1.0.0-beta.6
+dotnet add package ZVec.NET --version 0.9.0
 ```
 
-Version scheme: `1.0.0-beta.6+zvec.0.7.0` (SDK SemVer + pinned native). TFMs are `lib/net8.0` … `lib/net10.0` — **not** encoded in the version string. Local tests Skip if the native for your RID is missing; Pack CI requires pack-required RID natives. Managed CI / `simulate-pack` run tests on **net8.0** only (LTS floor); the package still ships net8/net9/net10.
+Version scheme: `0.9.0+zvec.0.9.0` (SDK SemVer + pinned native). TFMs are `lib/net8.0` … `lib/net10.0` — **not** encoded in the version string. Local tests Skip if the native for your RID is missing; Pack CI requires pack-required RID natives. Managed CI / `simulate-pack` run tests on **net8.0** only (LTS floor); the package still ships net8/net9/net10.
+
+#### Migrating from `1.0.0-beta.x` → `0.9.0`
+
+`0.9.0` is a **version reset** to match upstream ZVec `v0.9.0`. NuGet SemVer orders `0.9.0` **below** `1.0.0-beta.6`, so `--prerelease` will not upgrade existing pins automatically — request `0.9.0` explicitly:
+
+```bash
+dotnet add package ZVec.NET --version 0.9.0
+```
+
+After publication, all seven `1.0.0-beta.*` versions are deprecated on nuget.org and point to `0.9.0`:
+
+`1.0.0-beta.2`, `1.0.0-beta.3`, `1.0.0-beta.3.1`, `1.0.0-beta.3.2`, `1.0.0-beta.4`, `1.0.0-beta.5`, `1.0.0-beta.6`
+
+Upgrade notes:
+
+- **Defaults changed:** IVF builds now use `Nlist=1024`, `NIters=10`, `Nprobe=10` (was `256`/`0`/`8`); Invert `EnableRangeOptimization=true`; Vamana `TwoPassBuild=true`; PQ defaults `8/8/false/false/5/4`. HNSW/HNSW-RaBitQ intentionally stay `M=16, EfConstruction=200`.
+- **Interfaces:** `QueryGroupBy`/`QueryGroupByAsync` now return `ZVecGroupResult`/`ZVecGroupResult<T>` instead of `ZVecDoc` (source and binary break — recompile consumers). Additive members (`Flush`, `GetIoBackendInfo`, projection `Fetch`/`Query` overloads) ship throwing default interface implementations so custom 0.8.x source implementations still compile.
+- **RIDs:** `maccatalyst-arm64` is dropped; `win-arm64`, `linux-musl-x64`, `linux-musl-arm64` are added; `android-x64` remains source-built.
+- Full detail: [CHANGELOG.md](CHANGELOG.md).
 
 ### Two APIs
 
@@ -424,9 +429,23 @@ ZVec.NET is built for thread-safe use against the native engine:
 | **Invert** | Scalar field index | `ZVecInvertIndexParam` | All supported RIDs |
 | **FTS** | Full-text search | `ZVecFtsIndexParam` | All supported RIDs |
 
+#### Defaults in `0.9.0`
+
+Aligned with upstream `constants.h`, except one intentional divergence:
+
+| Area | Default |
+|------|---------|
+| **IVF** | `Nlist=1024`, `NIters=10`, `Nprobe=10`, `UseSoar=false` |
+| **Invert** | `EnableRangeOptimization=true` (cached scalar range bitmaps) |
+| **Vamana** | `TwoPassBuild=true` |
+| **PQ (IVF only)** | `NumChunk=8`, `NumBits=8`, `EnableRotate=false`, `FastScan=false`, `OpqIter=5`, `OpqPqIter=4` |
+| **HNSW / HNSW-RaBitQ (intentional divergence)** | `M=16`, `EfConstruction=200` vs upstream `50`/`500` — lighter memory/build footprint for embedded and edge hosts. Query `EfSearch=300` matches upstream. Set `M`/`EfConstruction` explicitly for upstream-equivalent builds. |
+
+`ZVecIvfIndexParam.Nlist` is canonical; `CentroidsNum` is an obsolete alias forwarding to the same backing field.
+
 ### Query Modes
 
-Prefer `includeVector: false` when you do not need result embeddings (lower latency and GC alloc). Default remains `true` for backward compatibility.
+Prefer `includeVector: false` when you do not need result embeddings (lower latency and GC alloc). Single `Query`, `QueryGroupBy`, and `DocIterator` default to `true`; multi-query defaults to `false` (native parity — mixed vector+FTS batches cannot carry dense vectors).
 
 **Single vector**
 
@@ -675,14 +694,16 @@ Job names are lowercase (`medium` / `short`). Classes: `QueryThroughputBench`, `
 
 | What | Format | Example |
 |------|--------|---------|
-| **SDK version** | SemVer | `1.0.0-beta.6` |
-| **ZVec native pin** | Build metadata after `+` | `+zvec.0.7.0` |
+| **SDK version** | SemVer | `0.9.0` |
+| **ZVec native pin** | Build metadata after `+` | `+zvec.0.9.0` |
 | **.NET target** | TFM + `lib/` folder | `net8.0` (LTS) |
-| **ABI floor** | `ZVecNativeAbi` | Minimum `0.7.0`, same major |
-| **Git tag** | `v` + SemVer (no `+`) | `v1.0.0-beta.6` |
-| **Git branch (train)** | `release/1.0` | Long-lived 1.0.x line |
+| **ABI floor** | `ZVecNativeAbi` | Minimum `0.9.0`, same major |
+| **Git tag** | `v` + SemVer (no `+`) | `v0.9.0` |
+| **Git branch (train)** | `release/0.9` | 0.9.x line |
 
-NuGet version example: `1.0.0-beta.6+zvec.0.7.0`. Do **not** put TFM or branch names into the version string. There is **no** branch named `release/1.0.0-beta.6+zvec.0.7.0`.
+NuGet version example: `0.9.0+zvec.0.9.0`. Do **not** put TFM or branch names into the version string. There is **no** branch named `release/0.9.0+zvec.0.9.0`.
+
+**Version reset:** the published `1.0.0-beta.*` train preceded the upstream-aligned `0.9.0` version line. NuGet orders `0.9.0` below `1.0.0-beta.6`, so existing beta pins must request `0.9.0` explicitly. See [Migrating from `1.0.0-beta.x`](#migrating-from-100-betax--090).
 
 At startup the ABI gate requires:
 1. `zvec_check_version(MinimumMajor, MinimumMinor, MinimumPatch)` (native ≥ minimum), **and**

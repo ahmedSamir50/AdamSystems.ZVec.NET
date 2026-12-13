@@ -75,6 +75,12 @@ ZVec.NET `0.9.0` binds 13 new `v0.9.0` C exports:
 - **DiskANN I/O diagnostics** — `zvec_get_io_backend_type`, `zvec_get_io_backend_type_name`,
   `zvec_get_io_backend_description` → `IZvecFactory.GetIoBackendInfo()`. Returned strings are
   thread-local and copied immediately.
+- **Index-param getters (defaults verification)** — `zvec_index_params_get_ivf_params`,
+  `zvec_index_params_get_invert_params`, `zvec_index_params_get_vamana_two_pass_build`,
+  `zvec_index_params_get_hnsw_m`, `zvec_index_params_get_hnsw_ef_construction` are bound and used
+  by `IvfDefaultsIntegrationTests` to prove the 0.9.0 defaults (IVF `1024/10/false`, range
+  optimization on, Vamana two-pass on, HNSW `16/200`) and the `CentroidsNum` alias reach native
+  state.
 
 ### Output-fields asymmetry (source-verified in `c_api.cc`)
 
@@ -413,17 +419,12 @@ Every remaining `[LibraryImport]` must match `c_api.h` (name + parameter shape).
 - `zvec_index_params_get_diskann_max_degree`
 - `zvec_index_params_get_diskann_pq_chunk_num`
 - `zvec_index_params_get_fts_params`
-- `zvec_index_params_get_hnsw_ef_construction`
-- `zvec_index_params_get_hnsw_m`
-- `zvec_index_params_get_invert_params`
-- `zvec_index_params_get_ivf_params`
 - `zvec_index_params_get_ivf_rabitq_params`
 - `zvec_index_params_get_metric_type`
 - `zvec_index_params_get_quantize_type`
 - `zvec_index_params_get_quantizer_enable_rotate`
 - `zvec_index_params_get_type`
 - `zvec_index_params_get_vamana_params`
-- `zvec_index_params_get_vamana_two_pass_build`
 - `zvec_index_type_to_string`
 - `zvec_int64_array_create`
 - `zvec_int64_array_destroy`

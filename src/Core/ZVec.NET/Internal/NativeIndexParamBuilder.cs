@@ -83,7 +83,7 @@ internal sealed class NativeIndexParamBuilder : IDisposable
                     ApplyEnableRotate(ivf.QuantizeType, ivf.EnableRotate);
 
                 ZVecError.ThrowIfFailed(
-                    (ZVecErrorCode)NativeMethods.zvec_index_params_set_ivf_params(_handle, ivf.CentroidsNum, 0, false), 
+                    (ZVecErrorCode)NativeMethods.zvec_index_params_set_ivf_params(_handle, ivf.Nlist, ivf.NIters, ivf.UseSoar),
                     nameof(NativeMethods.zvec_index_params_set_ivf_params));
 
                 if (pq is not null)

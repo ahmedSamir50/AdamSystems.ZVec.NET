@@ -76,13 +76,24 @@ public interface IZvecCollection<
     /// <see cref="ZVecGroupByQuery"/> input, AOT-safe).
     /// </summary>
     /// <remarks>
+    /// <para>
     /// Each <see cref="ZVecGroupResult{T}.Hits"/> entry maps the document through the typed ODM and
     /// keeps its native score. <see cref="ZVecGroupResult{T}.GroupByValue"/> is native-stringified.
+    /// </para>
+    /// <para>
+    /// <b>0.9.0 interface upgrade (source break):</b> the return type changed from
+    /// <c>IReadOnlyList&lt;ZVecDoc&gt;</c> to <c>IReadOnlyList&lt;ZVecGroupResult&lt;T&gt;&gt;</c>.
+    /// This throwing default implementation keeps legacy implementations compiling; override it.
+    /// </para>
     /// </remarks>
-    IReadOnlyList<ZVecGroupResult<T>> QueryGroupBy(ZVecGroupByQuery groupQuery);
+    IReadOnlyList<ZVecGroupResult<T>> QueryGroupBy(ZVecGroupByQuery groupQuery) =>
+        throw new NotSupportedException(
+            string.Format(ZVecDefaults.Errors.InterfaceMemberRequiresImplementation, nameof(QueryGroupBy)));
 
     /// <inheritdoc cref="QueryGroupBy(ZVecGroupByQuery)"/>
-    ValueTask<IReadOnlyList<ZVecGroupResult<T>>> QueryGroupByAsync(ZVecGroupByQuery groupQuery, CancellationToken ct = default);
+    ValueTask<IReadOnlyList<ZVecGroupResult<T>>> QueryGroupByAsync(ZVecGroupByQuery groupQuery, CancellationToken ct = default) =>
+        throw new NotSupportedException(
+            string.Format(ZVecDefaults.Errors.InterfaceMemberRequiresImplementation, nameof(QueryGroupByAsync)));
 
     void AddColumn<TProp>(Expression<Func<T, TProp>> property, string? defaultExpression = null);
     ValueTask AddColumnAsync<TProp>(Expression<Func<T, TProp>> property, string? defaultExpression = null, CancellationToken ct = default);
@@ -116,8 +127,12 @@ public interface IZvecCollection<
     ValueTask OptimizeAsync(CancellationToken ct = default);
 
     /// <inheritdoc cref="IZvecCollectionDdl.Flush"/>
-    void Flush();
+    /// <remarks><b>0.9.0 interface upgrade:</b> throws <see cref="NotSupportedException"/> by default.</remarks>
+    void Flush() => throw new NotSupportedException(
+        string.Format(ZVecDefaults.Errors.InterfaceMemberRequiresImplementation, nameof(Flush)));
 
     /// <inheritdoc cref="IZvecCollectionDdl.FlushAsync"/>
-    ValueTask FlushAsync(CancellationToken ct = default);
+    /// <remarks><b>0.9.0 interface upgrade:</b> throws <see cref="NotSupportedException"/> by default.</remarks>
+    ValueTask FlushAsync(CancellationToken ct = default) => throw new NotSupportedException(
+        string.Format(ZVecDefaults.Errors.InterfaceMemberRequiresImplementation, nameof(FlushAsync)));
 }

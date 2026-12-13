@@ -218,7 +218,7 @@ public class NativeBuildersIntegrationTests : IClassFixture<ZVecRealNativeFixtur
         new ZVecHnswIndexParam { M = 8, EfConstruction = 64, QuantizeType = ZVecQuantizeType.Int8, EnableRotate = true },
         // HnswRabitq excluded: NativeIndexParamBuilder throws (ARM platform gate or C API gap).
         // See ZVecPlatformRequirementsTests — not covered by e2e index create.
-        new ZVecIvfIndexParam { CentroidsNum = 4, QuantizeType = ZVecQuantizeType.Int4, EnableRotate = true },
+        new ZVecIvfIndexParam { Nlist = 4, QuantizeType = ZVecQuantizeType.Int4, EnableRotate = true },
         new ZVecVamanaIndexParam { MaxDegree = 16, SearchListSize = 32, EnableRotate = false },
         new ZVecDiskAnnIndexParam { MaxDegree = 16, ListSize = 32, PqChunkNum = 4 },
         new ZVecInvertIndexParam(),
@@ -294,7 +294,7 @@ public class NativeBuildersIntegrationTests : IClassFixture<ZVecRealNativeFixtur
                     Name = "embedding",
                     DataType = ZVecDataType.VectorFp32,
                     Dimension = 4,
-                    IndexParam = new ZVecIvfIndexParam { CentroidsNum = 4 }
+                    IndexParam = new ZVecIvfIndexParam { Nlist = 4 }
                 }
             ]
         };

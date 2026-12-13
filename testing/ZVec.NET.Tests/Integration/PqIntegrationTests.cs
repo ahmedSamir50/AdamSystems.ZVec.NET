@@ -44,7 +44,7 @@ public class PqIntegrationTests : IClassFixture<ZVecRealNativeFixture>, IDisposa
         EnsureFactory();
         var param = new ZVecIvfIndexParam
         {
-            CentroidsNum = 4,
+            Nlist = 4,
             QuantizeType = ZVecQuantizeType.Pq,
             PqParams = new ZVecPqQuantizerParams
             {
@@ -76,7 +76,7 @@ public class PqIntegrationTests : IClassFixture<ZVecRealNativeFixture>, IDisposa
         EnsureFactory();
         var param = new ZVecIvfIndexParam
         {
-            CentroidsNum = 4,
+            Nlist = 4,
             QuantizeType = ZVecQuantizeType.Pq
         };
 
@@ -115,7 +115,7 @@ public class PqIntegrationTests : IClassFixture<ZVecRealNativeFixture>, IDisposa
                     Dimension = 64,
                     IndexParam = new ZVecIvfIndexParam
                     {
-                        CentroidsNum = 4,
+                        Nlist = 4,
                         QuantizeType = ZVecQuantizeType.Pq,
                         PqParams = new ZVecPqQuantizerParams
                         {
@@ -266,7 +266,7 @@ public class PqIntegrationTests : IClassFixture<ZVecRealNativeFixture>, IDisposa
         using var col = factory.CreateAndOpen(path, schema);
         var pq = new ZVecIvfIndexParam
         {
-            CentroidsNum = 4,
+            Nlist = 4,
             QuantizeType = ZVecQuantizeType.Pq,
             PqParams = new ZVecPqQuantizerParams { NumBits = 4, NumChunk = 3 }
         };
@@ -298,7 +298,7 @@ public class PqIntegrationTests : IClassFixture<ZVecRealNativeFixture>, IDisposa
                     Dimension = 8,
                     IndexParam = new ZVecIvfIndexParam
                     {
-                        CentroidsNum = 4,
+                        Nlist = 4,
                         QuantizeType = ZVecQuantizeType.Pq,
                         PqParams = new ZVecPqQuantizerParams { NumBits = 8, NumChunk = 16 }
                     }
@@ -321,7 +321,7 @@ public class PqIntegrationTests : IClassFixture<ZVecRealNativeFixture>, IDisposa
             using var _ = new NativeIndexParamBuilder(
                 new ZVecIvfIndexParam
                 {
-                    CentroidsNum = 4,
+                    Nlist = 4,
                     QuantizeType = ZVecQuantizeType.Int8,
                     PqParams = new ZVecPqQuantizerParams()
                 });
@@ -340,7 +340,7 @@ public class PqIntegrationTests : IClassFixture<ZVecRealNativeFixture>, IDisposa
             using var _ = new NativeIndexParamBuilder(
                 new ZVecIvfIndexParam
                 {
-                    CentroidsNum = 4,
+                    Nlist = 4,
                     QuantizeType = ZVecQuantizeType.Pq,
                     PqParams = new ZVecPqQuantizerParams
                     {

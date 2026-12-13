@@ -2,17 +2,90 @@
 
 All notable changes to ZVec.NET are documented in this file.
 
-## [Unreleased]
+## [0.9.0] — Unreleased
 
-### Planned
+Native pin: **zvec 0.9.0** (was 0.7.0). ABI floor: **0.9.0** (`ZVecNativeAbi.MinimumMinor = 9`).
 
-- Promote `maccatalyst-arm64` from soft CI (included in Pack [30311588652](https://github.com/ahmedSamir50/AdamSystems.ZVec.NET/actions/runs/30311588652)) to pack-required HARD
-- Bind `zvec_collection_flush` as `Flush` / `FlushAsync` next to `Optimize`
-- Bind DiskANN I/O-backend diagnostics (`zvec_get_io_backend_type` / `_name` / `_description`) on `IZvecFactory`
+### Migrating from `1.0.0-beta.x` → `0.9.0`
+
+`0.9.0` is a **version reset** to match upstream ZVec `v0.9.0`. NuGet SemVer orders `0.9.0`
+**below** `1.0.0-beta.6`, so `dotnet add package ZVec.NET --prerelease` will keep resolving the
+beta train. Existing beta pins must request the stable version explicitly:
+
+```bash
+dotnet add package ZVec.NET --version 0.9.0
+```
+
+**Deprecation (post-publish, nuget.org Portal):** all seven published `1.0.0-beta.*` versions are
+deprecated with a pointer to `0.9.0`:
+
+`1.0.0-beta.2`, `1.0.0-beta.3`, `1.0.0-beta.3.1`, `1.0.0-beta.3.2`, `1.0.0-beta.4`,
+`1.0.0-beta.5`, `1.0.0-beta.6`
+
+### Breaking & Interface Changes
+
+- **`QueryGroupBy` return type (source + binary break):** `IZvecCollectionQueries.QueryGroupBy` /
+  `QueryGroupByAsync` now return `IReadOnlyList<ZVecGroupResult>` (was the obsolete
+  `IReadOnlyList<ZVecDoc>`, which always threw). Typed `IZvecCollection<T>.QueryGroupBy` /
+  `QueryGroupByAsync` return `IReadOnlyList<ZVecGroupResult<T>>`. Recompile consumers against
+  0.9.0; precompiled 0.8.x binaries must not be mixed with the 0.9.0 assembly.
+- **Additive interface members:** `IZvecCollectionDdl.Flush`/`FlushAsync`,
+  `IZvecFactory.GetIoBackendInfo`, projection `Fetch`/`FetchAsync` and multi-query
+  `Query`/`QueryAsync` overloads (top-level `outputFields`), and typed
+  `IZvecCollection<T>.Flush`/`FlushAsync`/`QueryGroupBy`/`QueryGroupByAsync` ship **throwing
+  default interface implementations** (`net8.0+`). Custom implementations written for 0.8.x keep
+  compiling; calling an unimplemented member throws `NotSupportedException` naming the member.
+- **`ZVecIvfIndexParam.CentroidsNum` is `[Obsolete]`:** use `Nlist`. Both forward to the same
+  single backing field; `ZVecDefaults.Ivf.CentroidsNum` is likewise an obsolete alias of
+  `ZVecDefaults.Ivf.Nlist`.
+- **RID drop:** `maccatalyst-arm64` is no longer shipped (upstream `v0.9.0` publishes no Mac
+  Catalyst archive). `android-x64` remains, source-built.
+- **Removed unused error constants:** `ZVecDefaults.Errors.WriteLockReentrancyNotSupported`,
+  `CollectionAlreadyDestroyed`, `NameRequired`, `UnsupportedCompareOp`, and
+  `FilterLikePatternRequired` had no consumer and were removed. Use the live surface-specific
+  constants (`DestroyAfterDispose`, `FilterFieldNameRequired`, `UnsupportedWhereCompareOp`, …).
+
+### Changed — defaults aligned with zvec `0.9.0`
+
+| Area | 0.8.x | 0.9.0 |
+|------|-------|-------|
+| IVF effective build lists (0.8.x passed `CentroidsNum`) | `256` | **`1024`** |
+| IVF `NIters` | hardcoded `0` | **`10`** |
+| IVF `Nprobe` (index default and `ZVecDefaults.Query.IvfNprobe`) | `8` | **`10`** |
+| IVF `UseSoar` | hardcoded `false` | `false` (now configurable) |
+| Invert `EnableRangeOptimization` | `false` | **`true`** |
+| Vamana `TwoPassBuild` | `false` | **`true`** (`kDefaultVamanaTwoPassBuild`) |
+| PQ defaults | `8/8/false/false/5/4` (hardcoded) | **`ZVecDefaults.Pq` = `8/8/false/false/5/4`** |
+
+- **Effective IVF build delta:** `256 → 1024` lists and `0 → 10` k-means iterations; query
+  `nprobe` `8 → 10`. `NativeIndexParamBuilder` now passes `(Nlist, NIters, UseSoar)` instead of
+  `(CentroidsNum, 0, false)`.
+- **HNSW / HNSW-RaBitQ — intentional divergence:** `M = 16`, `EfConstruction = 200` are kept
+  (upstream `constants.h` uses `50` / `500`) for a lighter memory/build footprint on embedded,
+  edge, and .NET hosts. Query `EfSearch = 300` matches upstream. Set `M`/`EfConstruction`
+  explicitly for upstream-equivalent builds.
+- `ZVecNativeAbi` minimum → `0.9.0`; native pin → `v0.9.0`.
+
+### Added — 0.9.0 surface
+
+- **12 RIDs:** 11 hash-pinned upstream `v0.9.0` prebuilts + source-built `android-x64`
+  (NDK r26d). New: `win-arm64`, `linux-musl-x64`, `linux-musl-arm64`.
+- **Grouped search:** `zvec_collection_group_by_query`, `ZVecGroupResult` / `ZVecGroupResult<T>`.
+- **IVF PQ4/PQ8 + FastScan + OPQ:** `ZVecPqQuantizerParams`, `ZVecIvfIndexParam.PqParams`
+  (IVF-only; HNSW-PQ is not exposed by the C API).
+- **Durability / diagnostics:** `Flush`/`FlushAsync`, `GetIoBackendInfo`.
+- **Projection:** `OutputFields` on `ZVecQuery`/`ZVecGroupByQuery`, top-level multi-query
+  `outputFields`, projection `Fetch` overloads.
+- **Schema:** `max_doc_count_per_segment` (native `[1000, int.MaxValue]`).
+- Enums: `VectorUint8 = 28` (metadata-only), `PQ = 8`, `UniformUint7/8/4 = 5/6/7`,
+  FTS `code` filter = `3`, `ZVecIoBackendType` 0–3.
+
+### Planned (post-0.9.0)
+
 - Restrict `V070ApiIntegrationTests` IVF-RaBitQ skip to **Linux x64** (Linux ARM64 currently can run then hit the RaBitQ Arm gate)
 - Optional CI minutes: Pack-only native workflows **only if** `workflow_dispatch` (or `try_*` inputs) stay usable, and `docs.yml` still deploys on `v*` so mike `latest` follows the tag
 
-### Changed
+### Changed — packaging/tests
 
 - Managed tests (CI + `simulate-pack` / Docker) run on **net8.0** only; package still ships `net8.0` / `net9.0` / `net10.0`
 

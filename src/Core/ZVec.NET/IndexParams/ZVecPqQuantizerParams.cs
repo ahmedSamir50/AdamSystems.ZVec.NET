@@ -27,23 +27,23 @@ namespace ZVec.NET;
 public sealed class ZVecPqQuantizerParams
 {
     /// <summary>Number of PQ chunks (sub-vectors). Must be positive. Default is 8.</summary>
-    public int NumChunk { get; init; } = 8;
+    public int NumChunk { get; init; } = ZVecDefaults.Pq.NumChunk;
 
     /// <summary>Bits per chunk — 4 or 8. Default is 8.</summary>
-    public int NumBits { get; init; } = 8;
+    public int NumBits { get; init; } = ZVecDefaults.Pq.NumBits;
 
     /// <summary>
     /// Learned OPQ rotation. Default is false. When the IVF index sets
     /// <see cref="ZVecIvfIndexParam.EnableRotate"/> = true this must also be true.
     /// </summary>
-    public bool EnableRotate { get; init; }
+    public bool EnableRotate { get; init; } = ZVecDefaults.Pq.EnableRotate;
 
     /// <summary>FastScan mode (PQ4 only). Requires <see cref="NumBits"/> = 4. Default is false.</summary>
-    public bool FastScan { get; init; }
+    public bool FastScan { get; init; } = ZVecDefaults.Pq.FastScan;
 
     /// <summary>OPQ training iterations. Default is 5.</summary>
-    public int OpqIter { get; init; } = 5;
+    public int OpqIter { get; init; } = ZVecDefaults.Pq.OpqIter;
 
     /// <summary>Per-chunk PQ training iterations. Default is 4.</summary>
-    public int OpqPqIter { get; init; } = 4;
+    public int OpqPqIter { get; init; } = ZVecDefaults.Pq.OpqPqIter;
 }

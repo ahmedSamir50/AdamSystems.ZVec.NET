@@ -94,9 +94,16 @@ public interface IZvecFactory : IAsyncDisposable, IDisposable
     /// Returns the DiskANN I/O backend selected by the native library for this process.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// Calls <c>zvec_get_io_backend_type</c>, <c>zvec_get_io_backend_type_name</c>, and
     /// <c>zvec_get_io_backend_description</c>. The two strings are thread-local native buffers, so
     /// the SDK copies them into managed strings immediately. Requires the factory to be initialized.
+    /// </para>
+    /// <para>
+    /// <b>0.9.0 interface upgrade:</b> this member has a throwing default implementation so custom
+    /// <see cref="IZvecFactory"/> implementations written for 0.8.x keep compiling.
+    /// </para>
     /// </remarks>
-    ZVecIoBackendInfo GetIoBackendInfo();
+    ZVecIoBackendInfo GetIoBackendInfo() => throw new NotSupportedException(
+        string.Format(ZVecDefaults.Errors.InterfaceMemberRequiresImplementation, nameof(GetIoBackendInfo)));
 }

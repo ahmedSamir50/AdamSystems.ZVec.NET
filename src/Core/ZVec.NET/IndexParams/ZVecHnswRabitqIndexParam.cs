@@ -5,6 +5,12 @@ namespace ZVec.NET;
 /// </summary>
 /// <remarks>
 /// <para>
+/// <b>Intentional divergence from zvec <c>v0.9.0</c>:</b> this SDK keeps <c>M = 16</c> and
+/// <c>EfConstruction = 200</c> (upstream <c>constants.h</c> uses 50 / 500) for a lighter
+/// memory/build footprint on embedded, edge, and .NET hosts. Set <see cref="M"/> and
+/// <see cref="EfConstruction"/> explicitly for upstream-equivalent builds.
+/// </para>
+/// <para>
 /// <b>Platform requirement:</b> native zvec <c>v0.9.0</c> builds RaBitQ for Windows x64,
 /// Linux/macOS x64 and ARM64, and Android/iOS ARM64 only. Windows ARM64, Android/iOS x64, and
 /// 32-bit platforms ship stub libraries.
@@ -25,10 +31,10 @@ public sealed class ZVecHnswRabitqIndexParam : ZVecIndexParam
     /// <summary>Distance metric type. Default is Cosine.</summary>
     public ZVecMetricType MetricType { get; init; } = ZVecDefaults.HnswRabitq.MetricType;
 
-    /// <summary>Number of bi-directional links (M) connected to each new element. Default is 16.</summary>
+    /// <summary>Number of bi-directional links (M) connected to each new element. Default is 16 (upstream 50).</summary>
     public int M { get; init; } = ZVecDefaults.HnswRabitq.M;
 
-    /// <summary>Size of search list during construction. Default is 200.</summary>
+    /// <summary>Size of search list during construction. Default is 200 (upstream 500).</summary>
     public int EfConstruction { get; init; } = ZVecDefaults.HnswRabitq.EfConstruction;
 
     /// <summary>Total bits for RaBitQ quantization. Default is 7.</summary>

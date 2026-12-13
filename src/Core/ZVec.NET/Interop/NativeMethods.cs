@@ -885,6 +885,14 @@ internal static partial class NativeMethods
     [LibraryImport(LibraryName)]
     internal static partial int zvec_index_params_set_hnsw_params(IntPtr paramsPtr, int m, int efConstruction);
 
+    /// <summary>Reads HNSW M (<c>zvec_index_params_get_hnsw_m</c>). Returns 0 for non-HNSW params.</summary>
+    [LibraryImport(LibraryName)]
+    internal static partial int zvec_index_params_get_hnsw_m(IntPtr paramsPtr);
+
+    /// <summary>Reads HNSW ef_construction (<c>zvec_index_params_get_hnsw_ef_construction</c>).</summary>
+    [LibraryImport(LibraryName)]
+    internal static partial int zvec_index_params_get_hnsw_ef_construction(IntPtr paramsPtr);
+
     [LibraryImport(LibraryName)]
     internal static partial int zvec_index_params_set_vamana_params(
         IntPtr paramsPtr, 
@@ -900,6 +908,17 @@ internal static partial class NativeMethods
     [LibraryImport(LibraryName)]
     internal static partial int zvec_index_params_set_ivf_params(IntPtr paramsPtr, int nList, int nIters, [MarshalAs(UnmanagedType.U1)] bool useSoar);
 
+    /// <summary>
+    /// Reads IVF build parameters (<c>zvec_index_params_get_ivf_params</c>): n_list, n_iters,
+    /// use_soar. Used to verify the managed defaults/aliases reach native state.
+    /// </summary>
+    [LibraryImport(LibraryName)]
+    internal static partial int zvec_index_params_get_ivf_params(
+        IntPtr paramsPtr,
+        out int nList,
+        out int nIters,
+        [MarshalAs(UnmanagedType.U1)] out bool useSoar);
+
     [LibraryImport(LibraryName)]
     internal static partial int zvec_index_params_set_ivf_rabitq_params(
         IntPtr paramsPtr,
@@ -912,8 +931,23 @@ internal static partial class NativeMethods
         IntPtr paramsPtr,
         [MarshalAs(UnmanagedType.U1)] bool twoPassBuild);
 
+    /// <summary>Reads Vamana <c>two_pass_build</c> (<c>zvec_index_params_get_vamana_two_pass_build</c>).</summary>
+    [LibraryImport(LibraryName)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    internal static partial bool zvec_index_params_get_vamana_two_pass_build(IntPtr paramsPtr);
+
     [LibraryImport(LibraryName)]
     internal static partial int zvec_index_params_set_invert_params(IntPtr paramsPtr, [MarshalAs(UnmanagedType.U1)] bool enableRangeOpt, [MarshalAs(UnmanagedType.U1)] bool enableWildcard);
+
+    /// <summary>
+    /// Reads invert parameters (<c>zvec_index_params_get_invert_params</c>): range optimization and
+    /// extended wildcard flags.
+    /// </summary>
+    [LibraryImport(LibraryName)]
+    internal static partial int zvec_index_params_get_invert_params(
+        IntPtr paramsPtr,
+        [MarshalAs(UnmanagedType.U1)] out bool enableRangeOpt,
+        [MarshalAs(UnmanagedType.U1)] out bool enableWildcard);
 
     [LibraryImport(LibraryName)]
     internal static partial int zvec_index_params_set_fts_params(
