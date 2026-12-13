@@ -83,6 +83,8 @@ var hits = col.Query(
 
 ## Filter builder (dynamic)
 ```csharp
+using ZVec.NET.Query;
+
 var filter = ZVecFilterBuilder.Create()
     .Where("publish_year", ZVecCompareOp.Gt, 2020)
     .And(f => f
@@ -115,6 +117,7 @@ native with `InvalidArgument` (`ZVecException`); use `MatchString` terms instead
 (zvec 0.9.0):
 
 ```csharp
+var queryVec = new float[768]; // your embedding
 var groups = col.QueryGroupBy(new ZVecGroupByQuery
 {
     Query = new ZVecQuery { FieldName = "vec", Vector = queryVec },
