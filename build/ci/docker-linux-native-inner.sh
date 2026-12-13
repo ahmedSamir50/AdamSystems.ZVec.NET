@@ -20,7 +20,8 @@ HB_PID=$!
 trap 'kill "$HB_PID" 2>/dev/null || true' EXIT
 
 apt-get update -qq
-# GHA build-native.yml Linux tools + perl (snowball codegen shebangs)
+# Linux toolchain for the native zvec_c_api build (in-container); perl is required for
+# snowball codegen shebangs.
 apt-get install -y -qq ninja-build cmake build-essential git ca-certificates perl
 
 ZVEC=/src/src/Native/ZVec.Native/external/zvec
@@ -48,7 +49,7 @@ rm -rf "$BUILD"
 echo "CMAKE_CONFIGURE_START $(date -u +%H:%M:%S) build=$BUILD"
 cmake -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
-  -DOVERRIDE_GIT_DESCRIBE=v0.7.0 \
+  -DOVERRIDE_GIT_DESCRIBE=v0.9.0 \
   -DBUILD_TESTING=OFF -DBUILD_TOOLS=OFF -DBUILD_EXAMPLES=OFF \
   -DBUILD_PYTHON_BINDINGS=OFF -DBUILD_C_BINDINGS=ON \
   -S "$NATIVE"

@@ -40,17 +40,6 @@
     </NativeReference>
   </ItemGroup>
 
-  <!-- Mac Catalyst -->
-  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">
-    <NativeReference
-      Include="$(ZVecRuntimesDir)maccatalyst-arm64\native\libzvec_c_api.dylib"
-      Condition="Exists('$(ZVecRuntimesDir)maccatalyst-arm64\native\libzvec_c_api.dylib')">
-      <Kind>Dynamic</Kind>
-      <SmartLink>false</SmartLink>
-      <ForceLoad>true</ForceLoad>
-    </NativeReference>
-  </ItemGroup>
-
   <!-- Windows: ensure win-x64 dll is copied next to the app -->
   <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
     <None

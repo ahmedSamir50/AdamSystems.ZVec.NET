@@ -2,6 +2,10 @@
 
 Generated against `c_api.h` @ **alibaba/zvec v0.7.0** and `NativeMethods.cs` (ZVec.NET `1.0.0-beta.6`).
 
+> **0.9.0 status:** the SDK is pinned to zvec `v0.9.0`. The "0.9.0 additions" section below is
+> authoritative for the new bindings; the exhaustive symbol lists and counts further down still
+> reflect the `v0.7.0` snapshot and are regenerated in the release docs pass.
+
 Regenerate after each submodule bump by comparing `ZVEC_EXPORT` / `ZVEC_CALL` names in `c_api.h` to `[LibraryImport]` methods in `NativeMethods.cs`.
 
 ## Summary
@@ -40,20 +44,58 @@ These look large in the [zvec v0.7.0 notes](https://github.com/alibaba/zvec/rele
 - Thread-pool CPU affinity opt-in — C++ default; no C toggle
 - RaBitQ AVX2/AVX512 dispatch, DiskANN ARM64 I/O, smaller dylibs, storage/FTS/Vamana fixes — inherited by pinning `v0.7.0`
 
-## Next release candidates (not bound yet)
+## 0.9.0 additions (bound)
 
-C APIs that exist today and are worth a managed wrapper when we choose to:
+ZVec.NET `0.9.0` binds 13 new `v0.9.0` C exports:
 
-- `zvec_collection_flush` — collection `Flush` / `FlushAsync` beside `Optimize`
-- `zvec_get_io_backend_type` / `zvec_get_io_backend_type_name` / `zvec_get_io_backend_description` — process-level DiskANN I/O diagnostics on `IZvecFactory`
+- **Grouped search** — `zvec_collection_group_by_query`, `zvec_group_results_free`,
+  `zvec_group_result_t`, plus `zvec_group_by_vector_query_set_output_fields`. Managed surface:
+  `IZvecCollection.QueryGroupBy` / `QueryGroupByAsync` → `IReadOnlyList<ZVecGroupResult>`, typed
+  `ZVecGroupResult<T>`. **FFI ownership:** `zvec_group_results_free` frees every group's
+  `group_by_value` and every group's `docs` via `zvec_docs_free`; managed code copies documents with
+  `CollectionNativeContext.UnmarshalDocsBorrowed` and never frees per group.
+- **IVF PQ4/PQ8 + FastScan + OPQ** — `zvec_index_params_set_quantizer_pq` /
+  `zvec_index_params_get_quantizer_pq`, `zvec_pq_quantizer_params_t`, `ZVEC_QUANTIZE_TYPE_PQ = 8`,
+  `ZVecPqQuantizerParams` / `ZVecIvfIndexParam.PqParams`. Native sequence is `set_metric_type` →
+  `set_quantize_type(PQ)` → `set_quantizer_pq`. **HNSW-PQ is not exposed in 0.9.0; custom PQ/OPQ is
+  IVF-only** (PQ on HNSW/Flat/Vamana/DiskANN throws `ArgumentException`).
+- **Quantization enums** — `ZVecQuantizeType.UniformUint7/8/4 = 5/6/7` are `type.h` values passed
+  through `zvec_index_params_set_quantize_type` (not `c_api.h` macros).
+- **`VECTOR_UINT8` (`= 28`)** — schema/metadata parity only. `c_api.h` has no
+  `flat_data_type`/`storage_data_type` setter and managed doc/query marshalling is `float`-only:
+  **schema create/read is supported; document insert/query of `VectorUint8` is unsupported**.
+  `includeVector: false` returns normally; `includeVector: true` throws `NotSupportedException`.
+- **FTS `"code"` filter** — `ZVecFtsTokenFilter.Code = 3`, must precede `"lowercase"`; phrase
+  `QueryString` on `code` fields returns `InvalidArgument`.
+- **Collection flush / schema sizing / projections** — `zvec_collection_flush`,
+  `zvec_collection_schema_set_max_doc_count_per_segment` (`[1000, INT32_MAX]`),
+  `zvec_vector_query_set_output_fields`, `zvec_multi_query_set_output_fields`,
+  `zvec_multi_query_set_include_vector`.
+- **DiskANN I/O diagnostics** — `zvec_get_io_backend_type`, `zvec_get_io_backend_type_name`,
+  `zvec_get_io_backend_description` → `IZvecFactory.GetIoBackendInfo()`. Returned strings are
+  thread-local and copied immediately.
 
-The remaining ~190 missing symbols are mostly getters, schema mutators, and doc helpers that predate 0.7.0 — a separate coverage push, not a 0.7.0 completeness gap. See also CHANGELOG `[Unreleased]` Planned.
+### Output-fields asymmetry (source-verified in `c_api.cc`)
 
-## Blocker — group-by execution (C API gap, not “Python-only mystery”)
+| Surface | `null` | `[]` |
+|---|---|---|
+| Single `Query` (`:5672`), `GroupBy` (`:6185`), `Fetch` (`:7565`) | all fields | **all fields** (maps to `nullopt`) → SDK throws `ArgumentException` |
+| `MultiQuery` (`:6476`) | all fields | 0 scalar fields (IDs + scores) |
+| `DocIterator` (`:7624`) | all fields | 0 scalar fields (IDs + scores) |
 
-Upstream **does** execute group-by end-to-end in Python via pybind `Collection.GroupByQuery`. ZVec.NET loads the **official C API** (`zvec_c_api`). That surface has group-by query builders but **no** `zvec_collection_group_by_query` (or equivalent collection DQL export).
+### C++/Python-only (not in `c_api.h`)
 
-So `QueryGroupBy` stays `NotSupportedException` until upstream exports a C entry point mirroring the pybind path.
+- `DiskAnnQueryParam.scale_factor`, `QueryParams::scale_factor` on HNSW/Vamana/HNSW-RaBitQ — the
+  C API only exports `scale_factor` on IVF, IVF-RaBitQ, and Flat.
+- HNSW graph build from original-vector provider; Turbo RaBitQ (reverted upstream) — no public
+  managed API.
+- `query_internal_ids()` / `resolve_internal_ids()` — C++ only, not exported.
+
+## Platform matrix (0.9.0)
+
+RaBitQ: Windows x64, Linux/macOS x64+ARM64, Android/iOS ARM64. **Stub libraries** on Windows ARM64,
+Android/iOS x64, and 32-bit → managed `PlatformNotSupportedException`. DiskANN: every 64-bit
+Windows/Linux/macOS/Android/iOS target.
 
 ## Orphans (must be empty after fixes)
 
